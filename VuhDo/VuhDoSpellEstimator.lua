@@ -239,9 +239,110 @@ VUHDO_SPELLS = {
 		["target"] = VUHDO_SPELL_TARGET_TARGET,
 		["type"] = VUHDO_SPELL_TYPE_HOT,
 		["nodefault"] = true
+	},
+
+	-- Paladin externals / CD icons
+	[VUHDO_SPELL_ID_AURA_MASTERY] = {
+		["target"] = VUHDO_SPELL_TARGET_TARGET,
+		["type"] = VUHDO_SPELL_TYPE_HOT,
+		["nodefault"] = true
+	},
+	[VUHDO_SPELL_ID_DIVINE_GUARDIAN] = {
+		["target"] = VUHDO_SPELL_TARGET_TARGET,
+		["type"] = VUHDO_SPELL_TYPE_HOT,
+		["nodefault"] = true
+	},
+	[VUHDO_SPELL_ID_SACRED_SACRIFICE] = {
+		["target"] = VUHDO_SPELL_TARGET_TARGET,
+		["type"] = VUHDO_SPELL_TYPE_HOT,
+		["nodefault"] = true
+	},
+	[VUHDO_SPELL_ID_BUFF_ICE_BLOCK] = {
+		["target"] = VUHDO_SPELL_TARGET_TARGET,
+		["type"] = VUHDO_SPELL_TYPE_HOT,
+		["nodefault"] = true
+	},
+
+	-- Sirus custom healer buffs / HoTs (selectable, not auto-slotted)
+	[VUHDO_SPELL_ID_HAND_OF_GOD] = {
+		["target"] = VUHDO_SPELL_TARGET_TARGET,
+		["type"] = VUHDO_SPELL_TYPE_HOT,
+		["nodefault"] = true
+	},
+	[VUHDO_SPELL_ID_GODS_GRACE] = {
+		["target"] = VUHDO_SPELL_TARGET_TARGET,
+		["type"] = VUHDO_SPELL_TYPE_HOT,
+		["nodefault"] = true
+	},
+	[VUHDO_SPELL_ID_COVER_OF_LIGHT] = {
+		["target"] = VUHDO_SPELL_TARGET_TARGET,
+		["type"] = VUHDO_SPELL_TYPE_HOT,
+		["nodefault"] = true
+	},
+	[VUHDO_SPELL_ID_RESIDUAL_SHINE] = {
+		["target"] = VUHDO_SPELL_TARGET_TARGET,
+		["type"] = VUHDO_SPELL_TYPE_HOT,
+		["nodefault"] = true
+	},
+	[VUHDO_SPELL_ID_HAND_OF_THE_GUARDIANS] = {
+		["target"] = VUHDO_SPELL_TARGET_TARGET,
+		["type"] = VUHDO_SPELL_TYPE_HOT,
+		["nodefault"] = true
+	},
+	[VUHDO_SPELL_ID_TOUCH_OF_THE_TITANS] = {
+		["target"] = VUHDO_SPELL_TARGET_TARGET,
+		["type"] = VUHDO_SPELL_TYPE_HOT,
+		["nodefault"] = true
+	},
+	[VUHDO_SPELL_ID_ACCESSORY_HEALING] = {
+		["target"] = VUHDO_SPELL_TARGET_TARGET,
+		["type"] = VUHDO_SPELL_TYPE_HOT,
+		["nodefault"] = true
+	},
+	[VUHDO_SPELL_ID_THE_GIFT_OF_ISERA] = {
+		["target"] = VUHDO_SPELL_TARGET_TARGET,
+		["type"] = VUHDO_SPELL_TYPE_HOT,
+		["nodefault"] = true
+	},
+	[VUHDO_SPELL_ID_FLOWERING_PERIOD] = {
+		["target"] = VUHDO_SPELL_TARGET_TARGET,
+		["type"] = VUHDO_SPELL_TYPE_HOT,
+		["nodefault"] = true
+	},
+	[VUHDO_SPELL_ID_BLOSSOMING] = {
+		["target"] = VUHDO_SPELL_TARGET_TARGET,
+		["type"] = VUHDO_SPELL_TYPE_HOT,
+		["nodefault"] = true
+	},
+	[VUHDO_SPELL_ID_RENEWAL_SIRUS] = {
+		["target"] = VUHDO_SPELL_TARGET_TARGET,
+		["type"] = VUHDO_SPELL_TYPE_HOT,
+		["nodefault"] = true
+	},
+	[VUHDO_SPELL_ID_HEALING_RAIN_SIRUS] = {
+		["target"] = VUHDO_SPELL_TARGET_TARGET,
+		["type"] = VUHDO_SPELL_TYPE_HOT,
+		["nodefault"] = true
+	},
+	[VUHDO_SPELL_ID_PRIMEVAL_MOISTURE] = {
+		["target"] = VUHDO_SPELL_TARGET_TARGET,
+		["type"] = VUHDO_SPELL_TYPE_HOT,
+		["nodefault"] = true
 	}
 };
 local VUHDO_SPELLS = VUHDO_SPELLS;
+
+-- Marks a non-spellbook HoT/buff as selectable in HoT slot lists.
+local function VUHDO_markExtraHotPresent(aSpellName, aSpellId)
+	if (aSpellName == nil or VUHDO_SPELLS[aSpellName] == nil) then
+		return;
+	end
+	VUHDO_SPELLS[aSpellName]["present"] = true;
+	local _, _, tIcon = GetSpellInfo(aSpellId);
+	if (tIcon ~= nil) then
+		VUHDO_SPELLS[aSpellName]["icon"] = tIcon;
+	end
+end
 
 -- Spells from talents only, not in spellbook
 local function VUHDO_addTalentSpells()
@@ -274,6 +375,25 @@ local function VUHDO_addTalentSpells()
 	-- Rotface hammer
 	VUHDO_SPELLS[VUHDO_SPELL_ID_FOUNTAIN_OF_LIGHT]["present"] = true;
 	_, _, VUHDO_SPELLS[VUHDO_SPELL_ID_FOUNTAIN_OF_LIGHT]["icon"] = GetSpellInfo(71864);
+
+	-- Sirus / missing-vanilla healer buffs: force present so they appear in HoT slot lists
+	VUHDO_markExtraHotPresent(VUHDO_SPELL_ID_AURA_MASTERY, 31821);
+	VUHDO_markExtraHotPresent(VUHDO_SPELL_ID_DIVINE_GUARDIAN, 70940);
+	VUHDO_markExtraHotPresent(VUHDO_SPELL_ID_SACRED_SACRIFICE, 64205);
+	VUHDO_markExtraHotPresent(VUHDO_SPELL_ID_BUFF_ICE_BLOCK, 45438);
+	VUHDO_markExtraHotPresent(VUHDO_SPELL_ID_HAND_OF_GOD, 304704);
+	VUHDO_markExtraHotPresent(VUHDO_SPELL_ID_GODS_GRACE, 319166);
+	VUHDO_markExtraHotPresent(VUHDO_SPELL_ID_COVER_OF_LIGHT, 319738);
+	VUHDO_markExtraHotPresent(VUHDO_SPELL_ID_RESIDUAL_SHINE, 319540);
+	VUHDO_markExtraHotPresent(VUHDO_SPELL_ID_HAND_OF_THE_GUARDIANS, 313104);
+	VUHDO_markExtraHotPresent(VUHDO_SPELL_ID_TOUCH_OF_THE_TITANS, 313106);
+	VUHDO_markExtraHotPresent(VUHDO_SPELL_ID_ACCESSORY_HEALING, 311060);
+	VUHDO_markExtraHotPresent(VUHDO_SPELL_ID_THE_GIFT_OF_ISERA, 308090);
+	VUHDO_markExtraHotPresent(VUHDO_SPELL_ID_FLOWERING_PERIOD, 308093);
+	VUHDO_markExtraHotPresent(VUHDO_SPELL_ID_BLOSSOMING, 308094);
+	VUHDO_markExtraHotPresent(VUHDO_SPELL_ID_RENEWAL_SIRUS, 305081);
+	VUHDO_markExtraHotPresent(VUHDO_SPELL_ID_HEALING_RAIN_SIRUS, 308017);
+	VUHDO_markExtraHotPresent(VUHDO_SPELL_ID_PRIMEVAL_MOISTURE, 308015);
 end
 
 -- initializes some dynamic information into VUHDO_SPELLS

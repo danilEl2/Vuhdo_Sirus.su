@@ -307,6 +307,7 @@ VUHDO_I18N_BOUQUET_NEW_ITEM_NAME = "-- введите сюда (де)баф --";
 
 
 VUHDO_I18N_DEF_BOUQUET_TANK_COOLDOWNS = "Кулдауны танка";
+VUHDO_I18N_DEF_BOUQUET_SIRUS_HEALER = "Sirus: хилер-бафы";
 VUHDO_I18N_DEF_BOUQUET_PW_S_WEAKENED_SOUL = "Слово силы Щит";
 VUHDO_I18N_DEF_BOUQUET_BORDER_MULTI_AGGRO = "Границы и угроза";
 VUHDO_I18N_DEF_BOUQUET_BORDER_MULTI = "Несколько границ";
