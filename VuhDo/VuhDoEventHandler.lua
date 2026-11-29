@@ -416,21 +416,31 @@ function VUHDO_OnEvent(anInstance, anEvent, anArg1, anArg2, anArg3, anArg4, _, a
 	elseif ("UNIT_AURA" == anEvent) then
 		if ((VUHDO_RAID or tEmptyRaid)[anArg1] ~= nil) then
 			VUHDO_updateHealth(anArg1, 4); -- VUHDO_UPDATE_DEBUFF
-			if (VUHDO_CONFIG and VUHDO_CONFIG["SHOW_ABSORBS"] ~= false and not VUHDO_HAS_ABSORB_EVENT) then
+			-- Soft-refresh even after UNIT_ABSORB_AMOUNT_CHANGED is observed:
+			-- Sirus may omit that event for non-DC shields (#25). Cheap, and
+			-- zeros stay behind the soft-zero streak. Cache change → dirty coalesce.
+			if (VUHDO_CONFIG and VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
 				VUHDO_refreshAbsorbOnUnit(anArg1);
 			end
 		end
 	elseif ("UNIT_ABSORB_AMOUNT_CHANGED" == anEvent) then
-		-- First delivery proves the server emits the event; until then UNIT_AURA soft-refresh stays on.
+		-- First delivery proves the server emits the event.
 		VUHDO_HAS_ABSORB_EVENT = true;
 		-- CONFIG may still be nil on brand-new chars before VUHDO_init (event registered in OnLoad).
 		if (VUHDO_CONFIG and VUHDO_CONFIG["SHOW_ABSORBS"] ~= false and (VUHDO_RAID or tEmptyRaid)[anArg1] ~= nil) then
-			-- Auth change: paint mode-9 immediately (issue #5); skip ≤50 ms coalesce lag.
-			if (VUHDO_refreshAbsorbOnUnit(anArg1, true) and VUHDO_updateHealthBarsFor ~= nil) then
+			-- Auth event: always paint mode-9 (#5, #24/#25 P2-C). Unchanged
+			-- cache still needs a layout pass (max-HP hold / already filled).
+			-- If live API still lags the event, one delayed soft re-read (~80 ms).
+			-- That re-read is not authoritative and does not slide its deadline (#26).
+			local tAbsorbChanged = VUHDO_refreshAbsorbOnUnit(anArg1, true);
+			if (VUHDO_updateHealthBarsFor ~= nil) then
 				if (VUHDO_clearAbsorbDirtyUnit ~= nil) then
 					VUHDO_clearAbsorbDirtyUnit(anArg1);
 				end
 				VUHDO_updateHealthBarsFor(anArg1, 9); -- VUHDO_UPDATE_INC
+			end
+			if ((not tAbsorbChanged) and VUHDO_scheduleAbsorbAuthReread ~= nil) then
+				VUHDO_scheduleAbsorbAuthReread(anArg1);
 			end
 		end
 	elseif ("UNIT_HEALTH" == anEvent) then
@@ -1134,8 +1144,12 @@ function VUHDO_OnUpdate(anInstance, aTimeDelta)
 		tTimeDelta = 0;
 	end
 
-	-- Absorbs: coalesce dirty redraws + poll BEFORE EVENT_COUNT / CONFIG_SHOW_RAID
-	-- gates so fallback still runs in combat and under event pressure (Muse P1).
+	-- Absorbs: delayed auth re-read, then coalesced dirty redraws + poll
+	-- BEFORE EVENT_COUNT / CONFIG_SHOW_RAID gates so fallback still runs
+	-- in combat and under event pressure (Muse P1).
+	if (VUHDO_flushAbsorbAuthReread ~= nil) then
+		VUHDO_flushAbsorbAuthReread();
+	end
 	if (VUHDO_flushAbsorbDirty ~= nil) then
 		VUHDO_flushAbsorbDirty();
 	end

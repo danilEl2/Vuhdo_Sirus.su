@@ -28,6 +28,13 @@ local VUHDO_ABSORB_ZERO_CONFIRM_SEC = 0.25;
 local VUHDO_ABSORB_DIRTY = {};
 local VUHDO_ABSORB_DIRTY_PENDING = false;
 local VUHDO_ABSORB_DIRTY_FLUSH = {};
+-- One-shot delayed re-read after UNIT_ABSORB_AMOUNT_CHANGED when the first
+-- read did not change the cache (API lag, #24/#25). Soft path only: a 0 is
+-- not written until ZERO_CONFIRM_SEC, same as health/aura (#26). The due
+-- time is not moved if a slot for this unit is already queued.
+local VUHDO_ABSORB_AUTH_REREAD = {};
+local VUHDO_ABSORB_AUTH_REREAD_PENDING = false;
+local VUHDO_ABSORB_AUTH_REREAD_SEC = 0.08;
 
 function VUHDO_absorbAdapterInitBurst()
 	VUHDO_CONFIG = VUHDO_GLOBAL["VUHDO_CONFIG"];
@@ -92,6 +99,51 @@ function VUHDO_clearAbsorbDirtyUnit(aUnit)
 	end
 
 	VUHDO_ABSORB_DIRTY[aUnit] = nil;
+end
+
+-- Queue a one-shot ~80 ms soft re-read if the auth event saw no cache change.
+-- A later event in the same burst does not push an existing deadline (#26).
+function VUHDO_scheduleAbsorbAuthReread(aUnit)
+	if (aUnit == nil) then
+		return;
+	end
+
+	if (VUHDO_ABSORB_AUTH_REREAD[aUnit] == nil) then
+		VUHDO_ABSORB_AUTH_REREAD[aUnit] = GetTime() + VUHDO_ABSORB_AUTH_REREAD_SEC;
+	end
+	VUHDO_ABSORB_AUTH_REREAD_PENDING = true;
+end
+
+function VUHDO_flushAbsorbAuthReread()
+	if (not VUHDO_ABSORB_AUTH_REREAD_PENDING) then
+		return;
+	end
+
+	local tNow = GetTime();
+	local tAnyLeft = false;
+	local tUnit;
+	local tDue;
+	local tChanged;
+	for tUnit, tDue in pairs(VUHDO_ABSORB_AUTH_REREAD) do
+		if (tNow >= tDue) then
+			VUHDO_ABSORB_AUTH_REREAD[tUnit] = nil;
+			if (VUHDO_RAID ~= nil and VUHDO_RAID[tUnit] ~= nil
+					and VUHDO_CONFIG ~= nil and VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
+				-- false = soft. Authoritative true would write live 0 at once
+				-- and skip the 0.25 s confirm that health/aura/poll use (#26).
+				tChanged = VUHDO_refreshAbsorbOnUnit(tUnit, false);
+				if (tChanged) then
+					VUHDO_clearAbsorbDirtyUnit(tUnit);
+					if (VUHDO_updateHealthBarsFor ~= nil) then
+						VUHDO_updateHealthBarsFor(tUnit, 9); -- VUHDO_UPDATE_INC
+					end
+				end
+			end
+		else
+			tAnyLeft = true;
+		end
+	end
+	VUHDO_ABSORB_AUTH_REREAD_PENDING = tAnyLeft;
 end
 
 --
@@ -183,7 +235,9 @@ function VUHDO_clearAbsorbCache()
 	wipe(VUHDO_ABSORB_ZERO_STREAK_AT);
 	wipe(VUHDO_ABSORB_DIRTY);
 	wipe(VUHDO_ABSORB_DIRTY_FLUSH);
+	wipe(VUHDO_ABSORB_AUTH_REREAD);
 	VUHDO_ABSORB_DIRTY_PENDING = false;
+	VUHDO_ABSORB_AUTH_REREAD_PENDING = false;
 end
 
 --
@@ -398,9 +452,9 @@ function VUHDO_setAbsorbEnabled()
 end
 
 --
--- Register the event only. VUHDO_HAS_ABSORB_EVENT stays false until the first
--- UNIT_ABSORB_AMOUNT_CHANGED arrives (see VuhDoEventHandler) so UNIT_AURA
--- soft-refresh remains active on builds where the API exists but the event does not.
+-- Register the event only. VUHDO_HAS_ABSORB_EVENT is set on first delivery
+-- (see VuhDoEventHandler). UNIT_AURA soft-refresh stays on even after that:
+-- Sirus may omit UNIT_ABSORB_AMOUNT_CHANGED for non-DC shields (#25).
 function VUHDO_registerAbsorbEvents(anInstance)
 	if (VUHDO_IS_NATIVE_ABSORBS and anInstance ~= nil) then
 		anInstance:RegisterEvent("UNIT_ABSORB_AMOUNT_CHANGED");

@@ -110,6 +110,38 @@
       			</Scripts>
           </CheckButton>
 
+          <CheckButton name="$parentAbsorbColorLadderCheckButton" text="VUHDO_I18N_ABSORB_COLOR_LADDER" inherits="VuhDoCheckButtonTemplate">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="245" y="-107" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_CONFIG.ABSORB_COLOR_LADDER");
+			      		VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_516);
+			      	</OnLoad>
+      			</Scripts>
+          </CheckButton>
+
+          <CheckButton name="$parentAbsorbExcessFrameCheckButton" text="VUHDO_I18N_ABSORB_EXCESS_FRAME" inherits="VuhDoCheckButtonTemplate">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="133" y="-137" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_CONFIG.ABSORB_EXCESS_FRAME");
+			      		VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_519);
+			      	</OnLoad>
+      			</Scripts>
+          </CheckButton>
+
           <CheckButton name="$parentSplitIncomingCheckButton" text="VUHDO_I18N_SPLIT_INCOMING" inherits="VuhDoCheckButtonTemplate">
             <Size>
               <AbsDimension x="100" y="32" />

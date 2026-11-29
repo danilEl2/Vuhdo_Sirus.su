@@ -575,6 +575,8 @@ local VUHDO_DEFAULT_CONFIG = {
 	["ABSORB_TEXTURE_FULL"] = "Blizzard - Shield Fill",
 	["ABSORB_REFRESH_MS"] = 3000,
 	["ABSORB_OVER_GLOW"] = true,
+	["ABSORB_COLOR_LADDER"] = false,
+	["ABSORB_EXCESS_FRAME"] = false,
 	["ABSORB_SHOW_MY_INC"] = false,
 	["SHOW_OVERHEAL"] = true,
 	["SHOW_OWN_INCOMING"] = true,
@@ -1128,6 +1130,35 @@ local VUHDO_DEFAULT_PANEL_SETUP = {
 		["ABSORBS_OVER"] = {
 			["R"] = 0.2,
 			["G"] = 1,
+			["B"] = 1,
+			["O"] = 0.92,
+			["TR"] = 1,
+			["TG"] = 1,
+			["TB"] = 1,
+			["TO"] = 1,
+			["useText"] = false,
+			["useBackground"] = true,
+			["useOpacity"] = true
+		},
+
+		-- Ladder bands when ABSORB_COLOR_LADDER (absorb/max): 2–3× and 3×+.
+		["ABSORBS_X2"] = {
+			["R"] = 0.36,
+			["G"] = 0.55,
+			["B"] = 1,
+			["O"] = 0.92,
+			["TR"] = 1,
+			["TG"] = 1,
+			["TB"] = 1,
+			["TO"] = 1,
+			["useText"] = false,
+			["useBackground"] = true,
+			["useOpacity"] = true
+		},
+
+		["ABSORBS_X3"] = {
+			["R"] = 0.78,
+			["G"] = 0.42,
 			["B"] = 1,
 			["O"] = 0.92,
 			["TR"] = 1,

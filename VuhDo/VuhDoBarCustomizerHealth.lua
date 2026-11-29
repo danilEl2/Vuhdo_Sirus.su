@@ -127,6 +127,14 @@ local VUHDO_ABSORB_SHIELD_OVERLAY = [[Interface\RaidFrame\Shield-Overlay]];
 local VUHDO_ABSORB_SHIELD_OVERSHIELD = [[Interface\RaidFrame\Shield-Overshield]];
 local VUHDO_ABSORB_SEAM_OVERLAP_PX = 1;
 local VUHDO_INC_SEAM_OVERLAP_PX = 1;
+-- From-right (opaque overshield fill) when displayed HP+inc is near full.
+-- Enter 98.5 / exit 96: a tiny max-HP tick must not collapse a wide shield
+-- into a sliver (#17). Below that, incomplete HP keeps tip-mode: the absorb
+-- amount is always a frame of width absorb/max, not a clip of the missing-HP gap.
+local VUHDO_ABSORB_FROM_RIGHT_ENTER_PCT = 98.5;
+local VUHDO_ABSORB_FROM_RIGHT_EXIT_PCT = 96;
+-- Excess lap frame: each full max-HP past 1× restarts 0→100% (up to 5×); color by ladder.
+local VUHDO_ABSORB_EXCESS_MAX_MULT = 5;
 local tBarWidth;
 local tStart;
 local tAbsStart;
@@ -261,21 +269,90 @@ VUHDO_refreshSmoothHealOverlay = function(aHlBar)
 	VUHDO_paintAbsorbFromDisplayed(aHlBar);
 end
 
---
-local function VUHDO_getAbsorbBarColor(aIsHealthFull, aHasOverAbsorb)
+-- Ladder bands: 1–2 OVER, 2–3 X2, >3 X3. Used by whole-bar tint (C) or excess layer (B+C).
+local function VUHDO_getAbsorbLadderColor(aAbsorbMult)
 	local tColors = VUHDO_PANEL_SETUP["BAR_COLORS"];
+	local tMult = aAbsorbMult or 0;
+	local tColor;
+
+	if (tMult > 3) then
+		tColor = tColors["ABSORBS_X3"] or tColors["ABSORBS_X2"] or tColors["ABSORBS_OVER"];
+	elseif (tMult > 2) then
+		tColor = tColors["ABSORBS_X2"] or tColors["ABSORBS_OVER"];
+	elseif (tMult > 1) then
+		tColor = tColors["ABSORBS_OVER"];
+	else
+		return nil;
+	end
+
+	return tColor or tColors["ABSORBS"] or tDefaultAbsorbColor;
+end
+
+-- Base ≤1× fill color.
+-- Excess frame on + mult>1: keep normal ABSORBS/FULL (ladder/over go on excess layer).
+-- Else ladder C: whole bar by band. Else hasOverAbsorb → OVER.
+local function VUHDO_getAbsorbBarColor(aIsHealthFull, aHasOverAbsorb, aAbsorbMult)
+	local tColors = VUHDO_PANEL_SETUP["BAR_COLORS"];
+	local tMult = aAbsorbMult or 0;
+	local tColor;
+	local tExcess = VUHDO_CONFIG["ABSORB_EXCESS_FRAME"];
+
+	if (tExcess and tMult > 1) then
+		tColor = tColors["ABSORBS"];
+		if (aIsHealthFull) then
+			tColor = tColors["ABSORBS_FULL"] or tColor;
+		end
+		return tColor or tDefaultAbsorbColor;
+	end
+
+	if (VUHDO_CONFIG["ABSORB_COLOR_LADDER"] and tMult > 1) then
+		return VUHDO_getAbsorbLadderColor(tMult);
+	end
 
 	if (aHasOverAbsorb) then
 		return tColors["ABSORBS_OVER"] or tColors["ABSORBS"] or tDefaultAbsorbColor;
 	end
 
-	local tColor = tColors["ABSORBS"];
+	tColor = tColors["ABSORBS"];
 
 	if (aIsHealthFull) then
 		tColor = tColors["ABSORBS_FULL"] or tColor;
 	end
 
 	return tColor or tDefaultAbsorbColor;
+end
+
+-- Excess reverse-fill color: ladder bands if enabled, else OVER.
+local function VUHDO_getAbsorbExcessColor(aAbsorbMult)
+	local tColors = VUHDO_PANEL_SETUP["BAR_COLORS"];
+	local tMult = aAbsorbMult or 0;
+
+	if (tMult <= 1) then
+		return nil;
+	end
+
+	if (VUHDO_CONFIG["ABSORB_COLOR_LADDER"]) then
+		return VUHDO_getAbsorbLadderColor(tMult);
+	end
+
+	return tColors["ABSORBS_OVER"] or tColors["ABSORBS"] or tDefaultAbsorbColor;
+end
+
+-- Current lap fill: 1.0–2.0 → 0–100%, then 2.0–3.0 → 0–100% again, … up to 5×.
+local function VUHDO_absorbExcessPctFromMult(aAbsorbMult)
+	local tMult = aAbsorbMult or 0;
+
+	if (tMult <= 1) then
+		return 0;
+	end
+
+	tMult = min(tMult, VUHDO_ABSORB_EXCESS_MAX_MULT);
+	local tFrac = tMult - floor(tMult);
+	if (tFrac < 0.001) then
+		return 100;
+	end
+
+	return tFrac * 100;
 end
 
 --
@@ -314,38 +391,118 @@ end
 
 --
 local function VUHDO_getOrCreateAbsorbOverlay(anAbsBar)
-	if (anAbsBar["vuhdoAbsorbOverlay"] == nil) then
-		anAbsBar["vuhdoAbsorbOverlay"] = anAbsBar:CreateTexture(nil, "OVERLAY", nil, 7);
-		anAbsBar["vuhdoAbsorbOverlay"]:SetTexture(VUHDO_ABSORB_SHIELD_OVERLAY, true, true);
-		anAbsBar["vuhdoAbsorbOverlay"]["tileSize"] = 32;
-	end
-
-	return anAbsBar["vuhdoAbsorbOverlay"];
-end
-
---
-local tAbsBarTex;
-local tHlO;
-local function VUHDO_updateAbsorbOverlay(anAbsBar, aShow, aHealthBar)
 	local tOverlay = anAbsBar["vuhdoAbsorbOverlay"];
 
 	if (tOverlay == nil) then
+		tOverlay = anAbsBar:CreateTexture(nil, "OVERLAY", nil, 7);
+		tOverlay:SetTexture(VUHDO_ABSORB_SHIELD_OVERLAY, true, true);
+		tOverlay["tileSize"] = 32;
+		anAbsBar["vuhdoAbsorbOverlay"] = tOverlay;
+	end
+
+	if (not tOverlay["vuhdoTileReady"]) then
+		-- 3.3.5 ignores SetTexture wrap flags; Sirus still has SetHorizTile.
+		if (tOverlay.SetHorizTile ~= nil) then
+			tOverlay:SetHorizTile(true);
+		end
+		if (tOverlay.SetVertTile ~= nil) then
+			tOverlay:SetVertTile(true);
+		end
+		tOverlay["vuhdoTileReady"] = true;
+	end
+
+	return tOverlay;
+end
+
+-- Place a texture on a status bar for [aStartPct, aEndPct], same edges as
+-- SetValueRange (txOrient 1–4 and isInverted). Tex coords tile Shield-Overlay
+-- at tileSize pixels so the absorb reads as a frame, not a stretched smear.
+local function VUHDO_placeAbsorbFrameTexture(aBar, aTexture, aStartPct, aEndPct)
+	local tMin, tMax, tOrient, tSpan, tTile, tTexW, tTexH;
+
+	if (aTexture == nil or aBar == nil) then
 		return;
 	end
 
-	if (not aShow) then
+	if ((aEndPct or 0) <= (aStartPct or 0)) then
+		aTexture:Hide();
+		return;
+	end
+
+	tMin = aStartPct * 0.01;
+	tMax = aEndPct * 0.01;
+	if (tMax > 1) then
+		tMax = 1;
+	end
+	if (tMin < 0) then
+		tMin = 0;
+	end
+	if (aBar["isInverted"]) then
+		tMin, tMax = 1 - tMax, 1 - tMin;
+	end
+	if (tMax <= tMin) then
+		aTexture:Hide();
+		return;
+	end
+
+	tOrient = aBar["txOrient"] or 1;
+	aTexture:ClearAllPoints();
+
+	if (tOrient == 1) then
+		tSpan = aBar:GetWidth();
+		aTexture:SetPoint("TOPLEFT", aBar, "TOPLEFT", tMin * tSpan, 0);
+		aTexture:SetPoint("BOTTOMRIGHT", aBar, "BOTTOMRIGHT", (tMax - 1) * tSpan, 0);
+		tTexW = (tMax - tMin) * tSpan;
+		tTexH = aBar:GetHeight();
+	elseif (tOrient == 2) then
+		tSpan = aBar:GetWidth();
+		aTexture:SetPoint("TOPRIGHT", aBar, "TOPRIGHT", -tMin * tSpan, 0);
+		aTexture:SetPoint("BOTTOMLEFT", aBar, "BOTTOMLEFT", (1 - tMax) * tSpan, 0);
+		tTexW = (tMax - tMin) * tSpan;
+		tTexH = aBar:GetHeight();
+	elseif (tOrient == 3) then
+		tSpan = aBar:GetHeight();
+		aTexture:SetPoint("BOTTOMRIGHT", aBar, "BOTTOMRIGHT", 0, tMin * tSpan);
+		aTexture:SetPoint("TOPLEFT", aBar, "TOPLEFT", 0, (tMax - 1) * tSpan);
+		tTexW = aBar:GetWidth();
+		tTexH = (tMax - tMin) * tSpan;
+	else
+		tSpan = aBar:GetHeight();
+		aTexture:SetPoint("TOPRIGHT", aBar, "TOPRIGHT", 0, -tMin * tSpan);
+		aTexture:SetPoint("BOTTOMLEFT", aBar, "BOTTOMLEFT", 0, (1 - tMax) * tSpan);
+		tTexW = aBar:GetWidth();
+		tTexH = (tMax - tMin) * tSpan;
+	end
+
+	tTile = aTexture["tileSize"] or 32;
+	if (tTile < 1) then
+		tTile = 32;
+	end
+	if (tTexW > 0 and tTexH > 0) then
+		aTexture:SetTexCoord(0, tTexW / tTile, 0, tTexH / tTile);
+	end
+
+	aTexture:Show();
+end
+
+--
+local tHlO;
+local function VUHDO_updateAbsorbOverlay(anAbsBar, aShow, aHealthBar, aStartPct, aEndPct)
+	local tOverlay = anAbsBar["vuhdoAbsorbOverlay"];
+
+	if (tOverlay == nil) then
+		if (not aShow) then
+			return;
+		end
+		tOverlay = VUHDO_getOrCreateAbsorbOverlay(anAbsBar);
+	end
+
+	if (not aShow or (aEndPct or 0) <= (aStartPct or 0)) then
 		tOverlay:Hide();
 		return;
 	end
 
-	tAbsBarTex = anAbsBar:GetStatusBarTexture();
-	if (tAbsBarTex == nil) then
-		tOverlay:Hide();
-		return;
-	end
-
-	tOverlay:ClearAllPoints();
-	tOverlay:SetAllPoints(tAbsBarTex);
+	VUHDO_placeAbsorbFrameTexture(anAbsBar, tOverlay, aStartPct, aEndPct);
 
 	if (aHealthBar ~= nil) then
 		tHlO = select(4, aHealthBar:GetStatusBarColor());
@@ -353,8 +510,6 @@ local function VUHDO_updateAbsorbOverlay(anAbsBar, aShow, aHealthBar)
 	else
 		tOverlay:SetAlpha(1);
 	end
-
-	tOverlay:Show();
 end
 
 --
@@ -378,6 +533,7 @@ local function VUHDO_updateOverAbsorbGlow(anAbsBar, aShow, aHealthBar)
 	local tOrient;
 	local tInvert;
 	local tTipAtStart;
+	local tAbsBarTex;
 
 	if (tGlow == nil) then
 		return;
@@ -451,6 +607,46 @@ local function VUHDO_updateOverAbsorbGlow(anAbsBar, aShow, aHealthBar)
 end
 
 --
+local function VUHDO_getOrCreateAbsorbExcess(anAbsBar)
+	if (anAbsBar["vuhdoAbsorbExcess"] == nil) then
+		anAbsBar["vuhdoAbsorbExcess"] = anAbsBar:CreateTexture(nil, "OVERLAY", nil, 6);
+		anAbsBar["vuhdoAbsorbExcess"]:SetTexture("Interface\\Buttons\\WHITE8X8");
+	end
+
+	return anAbsBar["vuhdoAbsorbExcess"];
+end
+
+-- Reverse-fill excess: width = min(100, (mult-1)*100) from the bar start edge.
+local function VUHDO_updateAbsorbExcess(anAbsBar, aShow, aHealthBar, aExcessPct, aColor)
+	local tTex = anAbsBar["vuhdoAbsorbExcess"];
+	local tO;
+
+	if (tTex == nil) then
+		if (not aShow) then
+			return;
+		end
+		tTex = VUHDO_getOrCreateAbsorbExcess(anAbsBar);
+	end
+
+	if (not aShow or (aExcessPct or 0) <= 0.12 or aColor == nil) then
+		tTex:Hide();
+		return;
+	end
+
+	VUHDO_placeAbsorbFrameTexture(anAbsBar, tTex, 0, aExcessPct);
+	tO = aColor["O"];
+	if (not aColor["useOpacity"]) then
+		tO = 0.78;
+	elseif (tO == nil) then
+		tO = 0.78;
+	end
+	if (aHealthBar ~= nil) then
+		tO = tO * (select(4, aHealthBar:GetStatusBarColor()) or 1);
+	end
+	tTex:SetVertexColor(aColor["R"] or 1, aColor["G"] or 1, aColor["B"] or 1, tO);
+	tTex:Show();
+end
+
 function VUHDO_initAbsorbBarVisuals(anAbsBar)
 	if (anAbsBar == nil) then
 		return;
@@ -460,6 +656,7 @@ function VUHDO_initAbsorbBarVisuals(anAbsBar)
 	VUHDO_applyAbsorbBarTexture(anAbsBar, false);
 	VUHDO_getOrCreateAbsorbOverlay(anAbsBar):Hide();
 	VUHDO_getOrCreateOverAbsorbGlow(anAbsBar):Hide();
+	VUHDO_getOrCreateAbsorbExcess(anAbsBar):Hide();
 end
 
 --
@@ -512,8 +709,12 @@ end
 
 -- Derive AbsBar range from displayed HP + displayed absorb width.
 -- Incoming still uses overlay target widths (not lerped).
--- Mode A clips to 100; if clip would kill the bar (HP leaving full overshield),
--- pin the same width from the right instead of 100–100.
+-- Mode B (from-right): HP+inc full / near-full — opaque fill pinned to 100,
+-- width = absorb. Hysteresis 98.5/96 (#17). 90% HP stays mode A (#24).
+-- Mode A (incomplete HP): the absorb amount is always a tiled frame of width
+-- absorb/max (cap 100). Attached to the HP+inc tip while it fits; if it would
+-- pass 100, the same width is pinned to the right edge. Opaque fill stays in
+-- the missing-HP gap only, so the part over current HP is the frame.
 function VUHDO_paintAbsorbFromDisplayed(aHlBar)
 	if (aHlBar == nil) then
 		return;
@@ -539,6 +740,8 @@ function VUHDO_paintAbsorbFromDisplayed(aHlBar)
 		tAbsBar:SetValueRange(0, 0);
 		VUHDO_updateAbsorbOverlay(tAbsBar, false);
 		VUHDO_updateOverAbsorbGlow(tAbsBar, false);
+		VUHDO_updateAbsorbExcess(tAbsBar, false);
+		aHlBar["vuhdoAbsorbFromRight"] = nil;
 		return;
 	end
 
@@ -560,29 +763,55 @@ function VUHDO_paintAbsorbFromDisplayed(aHlBar)
 	end
 
 	local tIncEnd = tHp + tIncW;
-	local tStart;
-	local tEnd;
+	local tFillStart;
+	local tFillEnd;
+	local tFrameStart;
+	local tFrameEnd;
+	local tTip;
 	local tFromRight = false;
+	local tWasFromRight = aHlBar["vuhdoAbsorbFromRight"];
 
-	if (tIncEnd >= 100) then
+	if (tIncEnd >= 100
+			or tIncEnd >= VUHDO_ABSORB_FROM_RIGHT_ENTER_PCT
+			or (tWasFromRight and tIncEnd >= VUHDO_ABSORB_FROM_RIGHT_EXIT_PCT)) then
 		tFromRight = true;
-		tEnd = 100;
-		tStart = max(0, 100 - tW);
-	else
-		tStart = tIncEnd;
-		if (tStart < 0) then
-			tStart = 0;
+		tFillEnd = 100;
+		tFillStart = max(0, 100 - tW);
+		-- Near-full still shows the frame on the fill; exact full HP is the solid texture.
+		if (tHp >= 100) then
+			tFrameStart = 0;
+			tFrameEnd = 0;
+		else
+			tFrameStart = tFillStart;
+			tFrameEnd = tFillEnd;
 		end
-		tEnd = tStart + tW;
-		if (tEnd > 100) then
-			tEnd = 100;
-			-- Tip-mode clip that shrinks visible width looks like a "min" jump on
-			-- small max-HP ticks (#17). Pin full width from the right whenever
-			-- overflow would truncate the shield (not only residual ≤0.12).
-			if ((tEnd - tStart) + 0.01 < tW) then
-				tFromRight = true;
-				tStart = max(0, 100 - tW);
-			end
+	else
+		tTip = tIncEnd;
+		if (tTip < 0) then
+			tTip = 0;
+		elseif (tTip > 100) then
+			tTip = 100;
+		end
+
+		-- Frame width is always the absorb amount. Pin to the right edge only
+		-- when the tip-attached span would leave the bar.
+		if ((tTip + tW) <= 100) then
+			tFrameStart = tTip;
+			tFrameEnd = tTip + tW;
+		else
+			tFrameEnd = 100;
+			tFrameStart = max(0, 100 - tW);
+		end
+
+		-- Opaque fill: missing-HP gap only (inside the frame, never over current HP).
+		tFillStart = tTip;
+		tFillEnd = tFrameEnd;
+		if (tFillStart < tFrameStart) then
+			tFillStart = tFrameStart;
+		end
+		if (tFillEnd < tFillStart) then
+			tFillStart = 0;
+			tFillEnd = 0;
 		end
 	end
 
@@ -594,25 +823,49 @@ function VUHDO_paintAbsorbFromDisplayed(aHlBar)
 			tBarWidth = tAbsBar:GetWidth();
 		end
 		if (tBarWidth > 0) then
-			tStart = tStart - (100 * VUHDO_ABSORB_SEAM_OVERLAP_PX / tBarWidth);
-			if (tStart < 0) then
-				tStart = 0;
+			-- 1px seam only on an edge that is glued to incoming, so a pinned
+			-- overflow frame keeps its absorb width.
+			if (tFillEnd > tFillStart and abs(tFillStart - tTip) <= 0.001) then
+				tFillStart = tFillStart - (100 * VUHDO_ABSORB_SEAM_OVERLAP_PX / tBarWidth);
+				if (tFillStart < 0) then
+					tFillStart = 0;
+				end
+			end
+			if (tFrameEnd > tFrameStart and abs(tFrameStart - tTip) <= 0.001) then
+				tFrameStart = tFrameStart - (100 * VUHDO_ABSORB_SEAM_OVERLAP_PX / tBarWidth);
+				if (tFrameStart < 0) then
+					tFrameStart = 0;
+				end
 			end
 		end
 	end
 
-	if (tEnd <= tStart) then
+	if ((tFillEnd <= tFillStart) and (tFrameEnd <= tFrameStart)) then
 		tAbsBar:SetValueRange(0, 0);
 		VUHDO_updateAbsorbOverlay(tAbsBar, false);
 		VUHDO_updateOverAbsorbGlow(tAbsBar, false);
+		VUHDO_updateAbsorbExcess(tAbsBar, false);
+		aHlBar["vuhdoAbsorbFromRight"] = nil;
 		return;
 	end
 
-	tAbsBar:SetValueRange(tStart, tEnd);
+	if (tFillEnd > tFillStart) then
+		tAbsBar:SetValueRange(tFillStart, tFillEnd);
+	else
+		tAbsBar:SetValueRange(0, 0);
+	end
+	aHlBar["vuhdoAbsorbFromRight"] = tFromRight;
 
 	local tIsFull = tHp >= 100;
 	-- Strict >: shield that only fills to 100% is not over-absorb.
 	local tHasOver = (tHp + tIncW + tW) > 100;
+	local tMult = aHlBar["vuhdoAbsorbMultCur"];
+	local tAbsColor;
+	local tExcessPct = 0;
+	local tExcessColor;
+	if (tMult == nil) then
+		tMult = aHlBar["vuhdoAbsorbMult"] or 0;
+	end
 	if (tAbsBar["vuhdoAbsorbTexFull"] ~= tIsFull) then
 		tAbsBar["vuhdoAbsorbTexFull"] = tIsFull;
 		VUHDO_applyAbsorbBarTexture(tAbsBar, tIsFull);
@@ -620,10 +873,24 @@ function VUHDO_paintAbsorbFromDisplayed(aHlBar)
 		VUHDO_applyAbsorbBarTexture(tAbsBar, tIsFull);
 		tAbsBar["vuhdoAbsorbTexFull"] = tIsFull;
 	end
-	VUHDO_setStatusBarColorWithHealthAlpha(tAbsBar, VUHDO_getAbsorbBarColor(tIsFull, tHasOver), aHlBar);
-	VUHDO_updateAbsorbOverlay(tAbsBar, not tIsFull, aHlBar);
+	tAbsColor = VUHDO_getAbsorbBarColor(tIsFull, tHasOver, tMult);
+	VUHDO_setStatusBarColorWithHealthAlpha(tAbsBar, tAbsColor, aHlBar);
+	VUHDO_updateAbsorbOverlay(tAbsBar, tFrameEnd > tFrameStart, aHlBar, tFrameStart, tFrameEnd);
 	-- Glow on over-absorb even when HP is not full (TT_510: edge glow when shield exceeds max HP).
 	VUHDO_updateOverAbsorbGlow(tAbsBar, tHasOver, aHlBar);
+
+	-- B / C+B: each lap past 1× re-fills 0→100%; ladder colors the current lap.
+	if (VUHDO_CONFIG["ABSORB_EXCESS_FRAME"]) then
+		tExcessPct = VUHDO_absorbExcessPctFromMult(tMult);
+		if (tExcessPct > 0.12) then
+			tExcessColor = VUHDO_getAbsorbExcessColor(tMult);
+			VUHDO_updateAbsorbExcess(tAbsBar, tExcessColor ~= nil, aHlBar, tExcessPct, tExcessColor);
+		else
+			VUHDO_updateAbsorbExcess(tAbsBar, false);
+		end
+	else
+		VUHDO_updateAbsorbExcess(tAbsBar, false);
+	end
 end
 
 --
@@ -648,6 +915,7 @@ local tHealBarLayout = {
 	["otherIncEndPct"] = 0,
 	["amountAbs"] = 0,
 	["absorbWidthPct"] = 0,
+	["absorbMult"] = 0,
 	["hasAbsorb"] = false,
 	["hasOverAbsorb"] = false,
 	["isHealthFull"] = false,
@@ -659,9 +927,13 @@ local tHealBarLayout = {
 -- 2) Если absorbStart >= max HP — overlay СПРАВА поверх HP:
 --    absorbEndPct = 100, absorbStartPct = 100 - 100 * absorb / maxHP.
 -- 3) Ширина щита (absorbWidthPct) lerp'ится отдельно; позиция каждый кадр
---    от displayed HP. Режим B (справа), если displayed HP+inc >= 100.
--- 4) Пока HP едет вниз и HP+щит > max: не клампить сдвиг в 100–100.
---    Overflow справа той же шириной, как overshield.
+--    от displayed HP. Режим B (заливка справа), если displayed HP+inc ≈ полный
+--    (вход 98.5%, гистерезис до 96% — #17/#24).
+--    Неполное HP: фрейм ВСЕГДА шириной absorb/max. Влезает в дырку — от кончика
+--    HP+inc. Упирается в 100 — та же ширина справа. Заливка только в missing HP,
+--    поверх текущего HP рисуется фрейм, не сплошной бар.
+-- 4) Пока HP едет вниз и HP+щит > max: не клампить ширину в 100–100.
+--    Overflow справа той же шириной (фрейм при неполном HP, заливка при полном).
 -- Pure layout: reads anInfo + absorb/inc amounts, writes only into tHealBarLayout.
 -- health / healthmax / vuhdoMaxHpFill* are owned by VUHDO_setHealth so absorb /
 -- heal-comm / bouquet paths cannot clobber the model before UNIT_HEALTH (damage
@@ -679,6 +951,7 @@ local function VUHDO_computeHealBarLayout(anInfo, aUnit, aMyInc, aOtherInc)
 
 	tHealBarLayout["amountAbs"] = 0;
 	tHealBarLayout["absorbWidthPct"] = 0;
+	tHealBarLayout["absorbMult"] = 0;
 	if (VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
 		tHealBarLayout["amountAbs"] = VUHDO_getAbsorbOnUnit(aUnit);
 	end
@@ -729,6 +1002,7 @@ local function VUHDO_computeHealBarLayout(anInfo, aUnit, aMyInc, aOtherInc)
 	tHealBarLayout["isHealthFull"] = tHealth >= tMax;
 	if (tAbs > 0) then
 		tHealBarLayout["absorbWidthPct"] = min(100, 100 * tAbs / tMax);
+		tHealBarLayout["absorbMult"] = tAbs / tMax;
 	end
 
 	local tHealthPlusIncAbs = tHealth + tEffectiveInc + tAbs;
@@ -770,17 +1044,29 @@ local function _VUHDO_applyAbsorbBar(aLayout, tAllButtons)
 		tHlBar = VUHDO_getHealthBar(tButton, 1);
 		if (tHlBar ~= nil and tHlBar ~= VuhDoDummyStatusBar) then
 			tHlBar["vuhdoAbsorbBar"] = tAbsBar;
+			if (tWidthPct <= 0) then
+				tHlBar["vuhdoAbsorbMult"] = 0;
+			else
+				tHlBar["vuhdoAbsorbMult"] = aLayout["absorbMult"] or 0;
+			end
 			VUHDO_ensureSmoothHealOverlay(tHlBar, tButton, aLayout["healthPct"]);
 			tOverlay = tHlBar["vuhdoOverlay"];
 			if (tOverlay ~= nil) then
 				tOverlay["hasAbsorb"] = tWidthPct > 0
-					or (tHlBar["vuhdoAbsorbWidthCur"] or 0) > 0.12;
+					or (tHlBar["vuhdoAbsorbWidthCur"] or 0) > 0.12
+					or VUHDO_absorbExcessPctFromMult(tHlBar["vuhdoAbsorbMultCur"]
+						or tHlBar["vuhdoAbsorbMult"] or 0) > 0.12;
 			end
 
 			if (VUHDO_CONFIG["SHOW_ABSORBS"] == false) then
 				VUHDO_setAbsorbWidthInstant(tHlBar, 0);
 			else
 				VUHDO_setAbsorbWidthSmoothed(tHlBar, tWidthPct);
+				if (VUHDO_CONFIG["ABSORB_EXCESS_FRAME"]) then
+					VUHDO_setAbsorbMultSmoothed(tHlBar, tHlBar["vuhdoAbsorbMult"] or 0);
+				else
+					VUHDO_setAbsorbMultInstant(tHlBar, 0);
+				end
 				VUHDO_paintAbsorbFromDisplayed(tHlBar);
 			end
 		end
