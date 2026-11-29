@@ -8,6 +8,8 @@
 ## DefaultState: Enabled
 ## Dependencies: VuhDo
 ## LoadOnDemand: 0
+## X-Sirus-Update: https://github.com/danilEl2/Vuhdo_Sirus.su/tree/main/VuhDoOptions
+## X-Sirus-Category: 16
 
 
 VuhDoLookAndFeel.xml

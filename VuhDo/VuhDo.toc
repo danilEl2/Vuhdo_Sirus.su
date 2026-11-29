@@ -8,6 +8,8 @@
 ## SavedVariables: VUHDO_PROFILES, VUHDO_MANUAL_ROLES, VUHDO_SPELL_LAYOUTS, VUHDO_USER_CLASS_COLORS, VUHDO_DEBUFF_BLACKLIST, VUHDO_BOUQUETS
 ## DefaultState: Enabled
 ## LoadOnDemand: 0
+## X-Sirus-Update: https://github.com/danilEl2/Vuhdo_Sirus.su/tree/main/VuhDo
+## X-Sirus-Category: 16
 
 MyMinimapButton.lua
 
