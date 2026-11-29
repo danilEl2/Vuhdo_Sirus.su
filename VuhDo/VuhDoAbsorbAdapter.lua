@@ -460,3 +460,36 @@ function VUHDO_registerAbsorbEvents(anInstance)
 		anInstance:RegisterEvent("UNIT_ABSORB_AMOUNT_CHANGED");
 	end
 end
+
+--
+-- Thin heal-absorb read (#19). No-op when API missing or option off.
+-- Does not touch the damage-absorb cache / soft-zero path.
+function VUHDO_getHealAbsorbOnUnit(aUnit)
+	if (not VUHDO_IS_NATIVE_HEAL_ABSORBS) then
+		return 0;
+	end
+	if (VUHDO_CONFIG == nil or not VUHDO_CONFIG["ABSORB_SHOW_HEAL_ABSORB"]) then
+		return 0;
+	end
+	if (aUnit == nil or not UnitExists(aUnit)) then
+		return 0;
+	end
+	if (VUHDO_isConfigDemoUsers ~= nil and VUHDO_isConfigDemoUsers()) then
+		return 0;
+	end
+
+	local tFn = _G["UnitGetTotalHealAbsorbs"];
+	if (type(tFn) ~= "function") then
+		return 0;
+	end
+	return tFn(aUnit) or 0;
+end
+
+--
+function VUHDO_registerHealAbsorbEvents(anInstance)
+	if (VUHDO_IS_NATIVE_HEAL_ABSORBS and anInstance ~= nil) then
+		pcall(function()
+			anInstance:RegisterEvent("UNIT_HEAL_ABSORB_AMOUNT_CHANGED");
+		end);
+	end
+end

@@ -37,7 +37,7 @@
 
 ## Установка
 
-1. Скачайте архив из [Releases](https://github.com/danilEl2/Vuhdo_Sirus.su/releases) (тег **`v2.23.9`** или новее).
+1. Скачайте архив из [Releases](https://github.com/danilEl2/Vuhdo_Sirus.su/releases) (тег **`v2.23.10`** или новее).
 2. Распакуйте папки `VuhDo` и `VuhDoOptions` в `World of Warcraft\Interface\AddOns\`.
 3. Если установлен другой VuhDo — удалите или переименуйте его папки.
 4. Перезагрузите интерфейс: `/reload`.
@@ -71,6 +71,18 @@
 <img width="165" height="125" alt="Abs-бар при неполном HP" src="https://github.com/user-attachments/assets/e972f3aa-083a-41c8-bd3a-9ff9c9762d45" />
 
 ## История изменений
+
+### v2.23.10 (stable)
+
+- Добавлено: безопасный hide Blizzard frames (hidden parent + defer combat) (#30)
+- Добавлено: debounce смены талантов через `C_Talent` / `PLAYER_TALENT_UPDATE_EX` (#31)
+- Добавлено: single-pass aura scan в BuffWatch (#32)
+- Добавлено: опциональный heal-absorb бар (`ABSORB_SHOW_HEAL_ABSORB`, feature-detect) (#19)
+- Добавлено: nil-safe class colors для неизвестных классов Sirus (#33)
+- Добавлено: Smart Cast buff только на full HP (`SMARTCAST_BUFF_FULL_HP`, default off) (#34)
+- Добавлено: `IsItemInRange` fallback в range-check (#20)
+- Добавлено: debuff warn только in-range (`DEBUFF_WARN_RANGE_ONLY`, default off) (#21)
+- Добавлено: Sirus healer presets UI (Tools → Profiles) — догон незакоммиченного #28
 
 ### v2.23.9 (stable)
 

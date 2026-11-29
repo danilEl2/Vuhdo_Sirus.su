@@ -406,20 +406,27 @@ function VUHDO_setupSmartCast(aButton)
 		end
 	end
 
-	-- Buff?
+	-- Buff? Optional: only while target is at full HP (#34 / HealBot SmartCast).
 	if (VUHDO_CONFIG["SMARTCAST_BUFF"] and tInfo["missbuff"] ~= nil and not tInfo["dead"]) then
-		tVariants = tInfo["mibuvariants"];
-		VUHDO_setupAllButtonsTo(aButton, VUHDO_getBuffVariantSingleTarget(tVariants)[1]);
-		tMaxVariant = VUHDO_getBuffVariantMaxTarget(tVariants)[1];
-		if ((VUHDO_buffWatchGetNumLow(tMaxVariant) >= VUHDO_BUFF_SETTINGS["CONFIG"]["AT_LEAST_MISSING"] and "smart" ==
-			VUHDO_BUFF_SETTINGS["CONFIG"]["GROUP_SPELL_VERSION"]) or "always" ==
-			VUHDO_BUFF_SETTINGS["CONFIG"]["GROUP_SPELL_VERSION"]) then
-
-			VUHDO_setupHealButtonAttributes("", "2", tMaxVariant, aButton, false);
-		else
-			VUHDO_setupHealButtonAttributes("", "2", VUHDO_getBuffVariantSingleTarget(tVariants)[1], aButton, false);
+		local tAllowBuff = true;
+		if (VUHDO_CONFIG["SMARTCAST_BUFF_FULL_HP"]) then
+			tAllowBuff = tInfo["healthmax"] ~= nil and tInfo["health"] ~= nil
+				and tInfo["health"] >= tInfo["healthmax"];
 		end
-		return true;
+		if (tAllowBuff) then
+			tVariants = tInfo["mibuvariants"];
+			VUHDO_setupAllButtonsTo(aButton, VUHDO_getBuffVariantSingleTarget(tVariants)[1]);
+			tMaxVariant = VUHDO_getBuffVariantMaxTarget(tVariants)[1];
+			if ((VUHDO_buffWatchGetNumLow(tMaxVariant) >= VUHDO_BUFF_SETTINGS["CONFIG"]["AT_LEAST_MISSING"] and "smart" ==
+				VUHDO_BUFF_SETTINGS["CONFIG"]["GROUP_SPELL_VERSION"]) or "always" ==
+				VUHDO_BUFF_SETTINGS["CONFIG"]["GROUP_SPELL_VERSION"]) then
+
+				VUHDO_setupHealButtonAttributes("", "2", tMaxVariant, aButton, false);
+			else
+				VUHDO_setupHealButtonAttributes("", "2", VUHDO_getBuffVariantSingleTarget(tVariants)[1], aButton, false);
+			end
+			return true;
+		end
 	end
 
 	return false;

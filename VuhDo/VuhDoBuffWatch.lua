@@ -668,6 +668,29 @@ end
 
 
 --
+-- Single-pass HELPFUL aura scan → name → {texture, count, start, expiration} (#32).
+local tAuraScanMap = { };
+local function VUHDO_scanUnitBuffMap(aUnit)
+	twipe(tAuraScanMap);
+	local tCnt, tBuffName, tTexture, tCount, tStart, tRest;
+	for tCnt = 1, 40 do
+		tBuffName, _, tTexture, tCount, _, tStart, tRest = UnitBuff(aUnit, tCnt);
+		if (tBuffName == nil) then
+			break;
+		end
+		tAuraScanMap[tBuffName] = { tTexture, tCount or 0, tStart or 0, tRest or 0 };
+	end
+	return tAuraScanMap;
+end
+
+local function VUHDO_lookupBuffFromScan(aScan, aBuffName)
+	if (aBuffName == nil or aScan == nil) then
+		return nil;
+	end
+	return aScan[aBuffName];
+end
+
+--
 local tUnit;
 local tTexture, tStart, tRest;
 local tMaxVariant;
@@ -689,6 +712,8 @@ local tIsWatchUnit;
 local tInfo, tOwner;
 local tCategName;
 local tIsAvailable;
+local tAuraHit;
+local tUnitAuraScan;
 local function VUHDO_getMissingBuffs(someBuffVariants, someUnits, aCategSpec)
 	tMaxVariant = VUHDO_getBuffVariantMaxTarget(someBuffVariants);
 	tSingleVariant = VUHDO_getBuffVariantSingleTarget(someBuffVariants);
@@ -743,17 +768,23 @@ local function VUHDO_getMissingBuffs(someBuffVariants, someUnits, aCategSpec)
 				end
 
 			else
-				tName, _, tTexture, tCount, _, tStart, tRest, _, _ = UnitBuff(tUnit, tMaxVariant[1]);
-				if (tMaxVariant[1] ~= tSingleVariant[1]) then
-					if (tName == nil) then
-						tName, _, tTexture, tCount, _, tStart, tRest, _, _ = UnitBuff(tUnit, tSingleVariant[1]);
-					end
-					if (tName == nil and tSingleVariant[3] ~= nil) then
-						tName, _, tTexture, tCount, _, tStart, tRest, _, _ = UnitBuff(tUnit, tSingleVariant[3]);
-					end
+				-- One UnitBuff index pass per unit, then name lookups (#32).
+				tUnitAuraScan = VUHDO_scanUnitBuffMap(tUnit);
+				tAuraHit = VUHDO_lookupBuffFromScan(tUnitAuraScan, tMaxVariant[1]);
+				if (tAuraHit == nil and tMaxVariant[1] ~= tSingleVariant[1]) then
+					tAuraHit = VUHDO_lookupBuffFromScan(tUnitAuraScan, tSingleVariant[1]);
 				end
-				if (tName == nil and tMaxVariant[3] ~= nil) then
-					tName, _, tTexture, tCount, _, tStart, tRest, _, _ = UnitBuff(tUnit, tMaxVariant[3]);
+				if (tAuraHit == nil and tSingleVariant[3] ~= nil) then
+					tAuraHit = VUHDO_lookupBuffFromScan(tUnitAuraScan, tSingleVariant[3]);
+				end
+				if (tAuraHit == nil and tMaxVariant[3] ~= nil) then
+					tAuraHit = VUHDO_lookupBuffFromScan(tUnitAuraScan, tMaxVariant[3]);
+				end
+				if (tAuraHit ~= nil) then
+					tName = true;
+					tTexture, tCount, tStart, tRest = tAuraHit[1], tAuraHit[2], tAuraHit[3], tAuraHit[4];
+				else
+					tName, tTexture, tCount, tStart, tRest = nil, nil, 0, 0, 0;
 				end
 			end
 

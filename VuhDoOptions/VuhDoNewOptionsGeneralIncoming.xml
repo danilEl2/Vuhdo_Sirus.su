@@ -3,7 +3,7 @@
     <Frames>
       <Frame name="$parentIncomingPanel" inherits="VuhDoPanelTemplate">
         <Size>
-          <AbsDimension x="344" y="150" />
+          <AbsDimension x="408" y="150" />
         </Size>
         <Anchors>
           <Anchor point="TOPLEFT">
@@ -14,11 +14,15 @@
         </Anchors>
         <Frames>
 
+          <!-- Col1: own / others / absorbs -->
           <CheckButton name="$parentOwnCheckButton" text="VUHDO_I18N_SHOW_OWN_HEAL" inherits="VuhDoCheckButtonTemplate">
+            <Size>
+              <AbsDimension x="118" y="32" />
+            </Size>
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="13" y="-31" />
+                  <AbsDimension x="12" y="-31" />
                 </Offset>
               </Anchor>
             </Anchors>
@@ -31,10 +35,13 @@
           </CheckButton>
 
           <CheckButton name="$parentShowCheckButton" text="VUHDO_I18N_OTHERS" inherits="VuhDoCheckButtonTemplate">
+            <Size>
+              <AbsDimension x="118" y="32" />
+            </Size>
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="13" y="-69" />
+                  <AbsDimension x="12" y="-69" />
                 </Offset>
               </Anchor>
             </Anchors>
@@ -46,11 +53,34 @@
       			</Scripts>
           </CheckButton>
 
-          <CheckButton name="$parentLifeTextCheckButton" text="VUHDO_I18N_LIFE_TEXT" inherits="VuhDoCheckButtonTemplate">
+          <CheckButton name="$parentAbsorbCheckButton" text="VUHDO_I18N_SHOW_ABSORBS" inherits="VuhDoCheckButtonTemplate">
+            <Size>
+              <AbsDimension x="118" y="32" />
+            </Size>
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="133" y="-31" />
+                  <AbsDimension x="12" y="-107" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_CONFIG.SHOW_ABSORBS");
+			      		VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_376);
+			      	</OnLoad>
+      			</Scripts>
+          </CheckButton>
+
+          <!-- Col2: text / overheal / over-absorb glow -->
+          <CheckButton name="$parentLifeTextCheckButton" text="VUHDO_I18N_LIFE_TEXT" inherits="VuhDoCheckButtonTemplate">
+            <Size>
+              <AbsDimension x="128" y="32" />
+            </Size>
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="140" y="-31" />
                 </Offset>
               </Anchor>
             </Anchors>
@@ -63,10 +93,13 @@
           </CheckButton>
 
           <CheckButton name="$parentOverhealCheckButton" text="VUHDO_I18N_SHOW_OVERHEAL" inherits="VuhDoCheckButtonTemplate">
+            <Size>
+              <AbsDimension x="128" y="32" />
+            </Size>
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="133" y="-69" />
+                  <AbsDimension x="140" y="-69" />
                 </Offset>
               </Anchor>
             </Anchors>
@@ -78,27 +111,14 @@
       			</Scripts>
           </CheckButton>
 
-          <CheckButton name="$parentAbsorbCheckButton" text="VUHDO_I18N_SHOW_ABSORBS" inherits="VuhDoCheckButtonTemplate">
-            <Anchors>
-              <Anchor point="TOPLEFT">
-                <Offset>
-                  <AbsDimension x="13" y="-107" />
-                </Offset>
-              </Anchor>
-            </Anchors>
-			      <Scripts>
-			      	<OnLoad>
-			      		VUHDO_lnfSetModel(self, "VUHDO_CONFIG.SHOW_ABSORBS");
-			      		VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_376);
-			      	</OnLoad>
-      			</Scripts>
-          </CheckButton>
-
           <CheckButton name="$parentOverAbsorbGlowCheckButton" text="VUHDO_I18N_ABSORB_OVER_GLOW" inherits="VuhDoCheckButtonTemplate">
+            <Size>
+              <AbsDimension x="128" y="32" />
+            </Size>
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="133" y="-107" />
+                  <AbsDimension x="140" y="-107" />
                 </Offset>
               </Anchor>
             </Anchors>
@@ -110,11 +130,34 @@
       			</Scripts>
           </CheckButton>
 
-          <CheckButton name="$parentAbsorbColorLadderCheckButton" text="VUHDO_I18N_ABSORB_COLOR_LADDER" inherits="VuhDoCheckButtonTemplate">
+          <!-- Col3: split / color ladder / excess frame (3 rows, no overflow into Direct) -->
+          <CheckButton name="$parentSplitIncomingCheckButton" text="VUHDO_I18N_SPLIT_INCOMING" inherits="VuhDoCheckButtonTemplate">
+            <Size>
+              <AbsDimension x="128" y="32" />
+            </Size>
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="245" y="-107" />
+                  <AbsDimension x="276" y="-31" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_CONFIG.ABSORB_SHOW_MY_INC");
+			      		VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_511);
+			      	</OnLoad>
+      			</Scripts>
+          </CheckButton>
+
+          <CheckButton name="$parentAbsorbColorLadderCheckButton" text="VUHDO_I18N_ABSORB_COLOR_LADDER" inherits="VuhDoCheckButtonTemplate">
+            <Size>
+              <AbsDimension x="128" y="32" />
+            </Size>
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="276" y="-69" />
                 </Offset>
               </Anchor>
             </Anchors>
@@ -127,10 +170,13 @@
           </CheckButton>
 
           <CheckButton name="$parentAbsorbExcessFrameCheckButton" text="VUHDO_I18N_ABSORB_EXCESS_FRAME" inherits="VuhDoCheckButtonTemplate">
+            <Size>
+              <AbsDimension x="128" y="32" />
+            </Size>
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="133" y="-137" />
+                  <AbsDimension x="276" y="-107" />
                 </Offset>
               </Anchor>
             </Anchors>
@@ -142,21 +188,24 @@
       			</Scripts>
           </CheckButton>
 
-          <CheckButton name="$parentSplitIncomingCheckButton" text="VUHDO_I18N_SPLIT_INCOMING" inherits="VuhDoCheckButtonTemplate">
+          <CheckButton name="$parentHealAbsorbCheckButton" text="VUHDO_I18N_ABSORB_SHOW_HEAL_ABSORB" inherits="VuhDoCheckButtonTemplate">
             <Size>
-              <AbsDimension x="100" y="32" />
+              <AbsDimension x="128" y="32" />
             </Size>
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="245" y="-31" />
+                  <AbsDimension x="276" y="-145" />
                 </Offset>
               </Anchor>
             </Anchors>
 			      <Scripts>
 			      	<OnLoad>
-			      		VUHDO_lnfSetModel(self, "VUHDO_CONFIG.ABSORB_SHOW_MY_INC");
-			      		VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_511);
+			      		VUHDO_lnfSetModel(self, "VUHDO_CONFIG.ABSORB_SHOW_HEAL_ABSORB");
+			      		VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_522);
+			      		if (not VUHDO_IS_NATIVE_HEAL_ABSORBS) then
+			      			self:Hide();
+			      		end
 			      	</OnLoad>
       			</Scripts>
           </CheckButton>

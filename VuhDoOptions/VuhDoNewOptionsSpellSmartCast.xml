@@ -6,7 +6,7 @@
 
       <Frame name="$parentSmartCastPanel" inherits="VuhDoPanelTemplate">
         <Size>
-          <AbsDimension x="130" y="188" />
+          <AbsDimension x="130" y="226" />
         </Size>
         <Anchors>
           <Anchor point="TOPLEFT">
@@ -64,11 +64,27 @@
       			</Scripts>
           </CheckButton>
 
-          <CheckButton name="$parentBattleRezCheckButton" text="VUHDO_I18N_BATTLE_REZ" inherits="VuhDoCheckButtonTemplate">
+          <CheckButton name="$parentBuffFullHpCheckButton" text="VUHDO_I18N_SMARTCAST_BUFF_FULL_HP" inherits="VuhDoCheckButtonTemplate">
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
                   <AbsDimension x="13" y="-145" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_CONFIG.SMARTCAST_BUFF_FULL_HP");
+			      		VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_523);
+			      	</OnLoad>
+      			</Scripts>
+          </CheckButton>
+
+          <CheckButton name="$parentBattleRezCheckButton" text="VUHDO_I18N_BATTLE_REZ" inherits="VuhDoCheckButtonTemplate">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="13" y="-183" />
                 </Offset>
               </Anchor>
             </Anchors>

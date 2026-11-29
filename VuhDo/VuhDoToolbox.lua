@@ -17,6 +17,7 @@ local UnitBuff = UnitBuff;
 local GetRaidRosterInfo = GetRaidRosterInfo;
 local IsInInstance = IsInInstance;
 local IsSpellInRange = IsSpellInRange;
+local IsItemInRange = IsItemInRange;
 local GetTime = GetTime;
 local GetRealZoneText = GetRealZoneText;
 local GetMapInfo = GetMapInfo;
@@ -289,13 +290,29 @@ function VUHDO_peacemakerGroupHeal(aUnit)
 	return UnitInParty(aUnit) or UnitInRaid(aUnit) or UnitIsUnit(aUnit, "player");
 end
 
+-- Item-range fallback when RANGE_SPELL is an item or spell range is unknown (#20).
+local function VUHDO_isItemInRange(aUnit)
+	if (sRangeSpell == nil or IsItemInRange == nil) then
+		return nil;
+	end
+	return IsItemInRange(sRangeSpell, aUnit);
+end
+
 -- returns wether or not a unit is in range
 function VUHDO_isInRange(aUnit)
 	if ("focus" == aUnit or "target" == aUnit) then
 		return CheckInteractDistance(aUnit, 1);
 	elseif (sIsGuessRange) then
+		local tItemRange = VUHDO_isItemInRange(aUnit);
+		if (tItemRange == 1) then
+			return true;
+		elseif (tItemRange == 0) then
+			return VUHDO_peacemakerGroupHeal(aUnit);
+		end
 		return UnitInRange(aUnit);
 	elseif (1 == IsSpellInRange(sRangeSpell, aUnit)) then
+		return true;
+	elseif (VUHDO_isItemInRange(aUnit) == 1) then
 		return true;
 	else
 		-- Peacemaker override when heal-spell OOR but unit still in group range.

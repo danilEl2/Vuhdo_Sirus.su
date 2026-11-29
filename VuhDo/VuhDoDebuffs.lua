@@ -60,6 +60,7 @@ local sIsRemoveableOnly;
 local sIsUseDebuffIcon;
 local sIsMiBuColorsInFight;
 local sStdDebuffSound;
+local sDebuffWarnRangeOnly;
 
 function VUHDO_debuffsInitBurst()
 	VUHDO_CONFIG = VUHDO_GLOBAL["VUHDO_CONFIG"];
@@ -73,6 +74,7 @@ function VUHDO_debuffsInitBurst()
 	sIsUseDebuffIcon = VUHDO_PANEL_SETUP["BAR_COLORS"]["useDebuffIcon"];
 	sIsMiBuColorsInFight = VUHDO_BUFF_SETTINGS["CONFIG"]["BAR_COLORS_IN_FIGHT"];
 	sStdDebuffSound = VUHDO_CONFIG["SOUND_DEBUFF"];
+	sDebuffWarnRangeOnly = VUHDO_CONFIG["DEBUFF_WARN_RANGE_ONLY"];
 	sAllDebuffSettings = VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"];
 	VUHDO_DEBUFF_COLORS = {
 		[1] = VUHDO_PANEL_SETUP["BAR_COLORS"]["DEBUFF1"],
@@ -301,7 +303,9 @@ function VUHDO_determineDebuff(aUnit, aClassName)
 			tDebuff = VUHDO_DEBUFF_TYPES[tType];
 			tAbility = VUHDO_PLAYER_ABILITIES[tDebuff];
 
-			if ((not sIsRemoveableOnly or tAbility ~= nil) and tChosen ~= 6) then -- VUHDO_DEBUFF_TYPE_CUSTOM
+			-- Standard bar/icon warn can be limited to heal range (#21).
+			if ((not sIsRemoveableOnly or tAbility ~= nil) and tChosen ~= 6
+					and ((not sDebuffWarnRangeOnly) or tInfo["range"])) then -- VUHDO_DEBUFF_TYPE_CUSTOM
 				if (sIsUseDebuffIcon and not VUHDO_DEBUFF_BLACKLIST[tName]) then
 					tIconsSet[tName] = {tIcon, tExpiry, tStacks, false};
 					tIsStandardDebuff = true;

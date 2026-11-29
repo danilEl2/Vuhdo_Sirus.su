@@ -210,11 +210,18 @@ function VUHDO_OnLoad(anInstance)
 	anInstance:RegisterEvent("CVAR_UPDATE");
 	anInstance:RegisterEvent("INSPECT_TALENT_READY");
 	anInstance:RegisterEvent("PLAYER_TALENT_UPDATE");
+	-- Sirus may emit PLAYER_TALENT_UPDATE_EX; ignore failure on vanilla 30300 (#31).
+	pcall(function()
+		anInstance:RegisterEvent("PLAYER_TALENT_UPDATE_EX");
+	end);
 
 	anInstance:RegisterEvent("MODIFIER_STATE_CHANGED");
 
 	if (VUHDO_IS_NATIVE_ABSORBS) then
 		VUHDO_registerAbsorbEvents(anInstance);
+	end
+	if (VUHDO_registerHealAbsorbEvents ~= nil) then
+		VUHDO_registerHealAbsorbEvents(anInstance);
 	end
 
 	SLASH_VUHDO1 = "/vuhdo";
@@ -514,6 +521,9 @@ function VUHDO_OnEvent(anInstance, anEvent, anArg1, anArg2, anArg3, anArg4, _, a
 	elseif ("RAID_TARGET_UPDATE" == anEvent) then
 		VUHDO_TIMERS["CUSTOMIZE"] = 0.1;
 	elseif ("PLAYER_REGEN_ENABLED" == anEvent) then
+		if (VUHDO_BLIZZ_FRAMES_PENDING) then
+			VUHDO_initBlizzFrames();
+		end
 		if (not VUHDO_isReloadPending()) then
 			VUHDO_quickRaidReload();
 		end
@@ -584,9 +594,15 @@ function VUHDO_OnEvent(anInstance, anEvent, anArg1, anArg2, anArg3, anArg4, _, a
 		end
 	elseif ("INSPECT_TALENT_READY" == anEvent) then
 		VUHDO_inspectLockRole();
-	elseif ("PLAYER_TALENT_UPDATE" == anEvent) then
+	elseif ("PLAYER_TALENT_UPDATE" == anEvent or "PLAYER_TALENT_UPDATE_EX" == anEvent) then
 		if (VUHDO_VARIABLES_LOADED) then
 			VUHDO_playerTalentUpdate();
+		end
+	elseif ("UNIT_HEAL_ABSORB_AMOUNT_CHANGED" == anEvent) then
+		if (VUHDO_CONFIG and VUHDO_CONFIG["ABSORB_SHOW_HEAL_ABSORB"]
+				and (VUHDO_RAID or tEmptyRaid)[anArg1] ~= nil
+				and VUHDO_updateHealthBarsFor ~= nil) then
+			VUHDO_updateHealthBarsFor(anArg1, 9); -- VUHDO_UPDATE_INC
 		end
 	elseif ("MODIFIER_STATE_CHANGED" == anEvent) then
 		if (VuhDoTooltip:IsShown()) then
@@ -740,6 +756,17 @@ function VUHDO_slashCmd(aCommand)
 		VUHDO_reloadUI();
 	elseif (tCommandWord == "rui") then
 		VUHDO_refreshUI();
+	elseif (tCommandWord == "sirus" or tCommandWord == "siruspreset") then
+		-- /vd sirus — apply class healer preset; /vd sirus seed — (re)install factory profiles
+		if (tParsedTexts[2] ~= nil and strlower(tParsedTexts[2]) == "seed") then
+			local tAdded, tUpdated = VUHDO_seedSirusPresets(true);
+			VUHDO_Msg(string.format(VUHDO_I18N_SIRUS_PRESET_SEEDED or "Sirus presets: +%d new, %d updated.", tAdded, tUpdated));
+			if (VUHDO_updateProfileSelectCombo ~= nil) then
+				VUHDO_updateProfileSelectCombo();
+			end
+		else
+			VUHDO_applySirusPresetForClass(VUHDO_PLAYER_CLASS);
+		end
 	elseif (strfind(tCommandWord, "role")) then
 		VUHDO_Msg("Player roles have been reset.");
 		VUHDO_resetTalentScan();
@@ -915,6 +942,10 @@ function VUHDO_loadVariables()
 	VUHDO_loadDefaultBouquets();
 	-- VUHDO_importSkinsArrangements();
 	VUHDO_initClassColors();
+	-- Factory profiles: Disc / Holy Pala / Resto (HoTs + absorbs). See VuhDoSirusPresets.lua.
+	if (VUHDO_seedSirusPresets ~= nil) then
+		VUHDO_seedSirusPresets(false);
+	end
 
 	VUHDO_lnfPatchFont(VuhDoOptionsTooltipText, "Text");
 end
@@ -987,16 +1018,19 @@ local function VUHDO_updateAllRange()
 			VUHDO_updateHealthBarsFor(tUnit, 4); -- VUHDO_UPDATE_DEBUFF
 		end
 
-		-- Check if unit is in range
+		-- Check if unit is in range (spell → item → Peacemaker / baseRange) (#20)
 		if (sIsRangeKnown) then
 			tIsInRange = tInfo["connected"] and
 							 (1 == IsSpellInRange(sRangeSpell, tUnit) or
+								 (IsItemInRange ~= nil and 1 == IsItemInRange(sRangeSpell, tUnit)) or
 								 (VUHDO_peacemakerGroupHeal ~= nil and VUHDO_peacemakerGroupHeal(tUnit)) or
 								 ((tInfo["dead"] or tInfo["charmed"]) and tInfo["baseRange"]) or "player" == tUnit or
 								 ((tUnit == "focus" or tUnit == "target") and CheckInteractDistance(tUnit, 1)));
 		else
-			tIsInRange = tInfo["connected"] and (tInfo["baseRange"] or "player" == tUnit or
-							 ((tUnit == "focus" or tUnit == "target") and CheckInteractDistance(tUnit, 1)));
+			tIsInRange = tInfo["connected"] and
+							 ((IsItemInRange ~= nil and 1 == IsItemInRange(sRangeSpell, tUnit)) or
+								 tInfo["baseRange"] or "player" == tUnit or
+								 ((tUnit == "focus" or tUnit == "target") and CheckInteractDistance(tUnit, 1)));
 		end
 
 		if (tInfo["range"] ~= tIsInRange) then

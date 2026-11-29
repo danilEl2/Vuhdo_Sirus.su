@@ -1,7 +1,7 @@
 ## Interface: 30300
 ## Title: VuhDo - Options Sirus
 ## Author: EllyaS
-## Version: 2.23.9
+## Version: 2.23.10
 ## Notes: VuhDo Options
 ## Notes-ruRU: Настройки VuhDo
 ## SavedVariables: VUHDO_OPTIONS_SETTINGS

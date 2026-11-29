@@ -354,6 +354,12 @@ end
 local function VUHDO_initIncomingBar()
 	VUHDO_getIncHealBar(sButton):SetValueRange(0, 0);
 	VUHDO_getOtherIncHealBar(sButton):SetValueRange(0, 0);
+	if (VUHDO_getHealAbsorbBar ~= nil) then
+		local tHealAbsBar = VUHDO_getHealAbsorbBar(sButton);
+		if (tHealAbsBar ~= nil) then
+			tHealAbsBar:SetValueRange(0, 0);
+		end
+	end
 	VUHDO_applyHealBarStackOrder(sButton);
 end
 
@@ -363,6 +369,12 @@ local function VUHDO_initAbsorbBar()
 	VUHDO_initAbsorbBarVisuals(tAbsBar);
 	tAbsBar:SetValueRange(0, 0);
 	sHealthBar["vuhdoAbsorbBar"] = tAbsBar;
+	if (VUHDO_getHealAbsorbBar ~= nil) then
+		local tHealAbsBar = VUHDO_getHealAbsorbBar(sButton);
+		if (tHealAbsBar ~= nil) then
+			tHealAbsBar:SetValueRange(0, 0);
+		end
+	end
 	VUHDO_applyHealBarStackOrder(sButton);
 end
 

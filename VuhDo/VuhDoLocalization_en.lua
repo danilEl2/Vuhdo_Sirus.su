@@ -405,3 +405,8 @@ VUHDO_I18N_LOAD_PROFILE = "Load Profile";
 VUHDO_I18N_DC_SHIELD_NO_MACROS = "No free macro slots for this toon... d/c shield temporarily disabled.";
 VUHDO_I18N_BROKER_TOOLTIP_1 = "|cffffff00Left Click|r to show options menu";
 VUHDO_I18N_BROKER_TOOLTIP_2 = "|cffffff00Right Click|r to show popup menu";
+
+-- Sirus healer presets (P1)
+VUHDO_I18N_SIRUS_PRESET_APPLIED = "Applied Sirus preset: ";
+VUHDO_I18N_SIRUS_PRESET_NO_CLASS = "No Sirus healer preset for this class (Priest / Paladin / Druid / Shaman).";
+VUHDO_I18N_SIRUS_PRESET_SEEDED = "Sirus presets: +%d new, %d updated.";

@@ -952,11 +952,19 @@ local function VUHDO_computeHealBarLayout(anInfo, aUnit, aMyInc, aOtherInc)
 	tHealBarLayout["amountAbs"] = 0;
 	tHealBarLayout["absorbWidthPct"] = 0;
 	tHealBarLayout["absorbMult"] = 0;
+	tHealBarLayout["amountHealAbs"] = 0;
+	tHealBarLayout["hasHealAbsorb"] = false;
+	tHealBarLayout["healAbsorbStartPct"] = 0;
+	tHealBarLayout["healAbsorbEndPct"] = 0;
 	if (VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
 		tHealBarLayout["amountAbs"] = VUHDO_getAbsorbOnUnit(aUnit);
 	end
+	if (VUHDO_getHealAbsorbOnUnit ~= nil) then
+		tHealBarLayout["amountHealAbs"] = VUHDO_getHealAbsorbOnUnit(aUnit);
+	end
 
 	local tAbs = tHealBarLayout["amountAbs"];
+	local tHealAbs = tHealBarLayout["amountHealAbs"] or 0;
 	aMyInc = aMyInc or 0;
 	aOtherInc = aOtherInc or 0;
 
@@ -1017,6 +1025,13 @@ local function VUHDO_computeHealBarLayout(anInfo, aUnit, aMyInc, aOtherInc)
 		tHealBarLayout["absorbEndPct"] = min(100, 100 * (tAbsorbStart + tAbs) / tBarDenom);
 	end
 
+	-- Heal-absorb backfills into current HP (does not affect damage-absorb layout) (#19).
+	if (tHealAbs > 0 and anInfo["connected"] and not anInfo["dead"]) then
+		tHealBarLayout["hasHealAbsorb"] = true;
+		tHealBarLayout["healAbsorbEndPct"] = tHealBarLayout["healthPct"];
+		tHealBarLayout["healAbsorbStartPct"] = max(0, tHealBarLayout["healthPct"] - 100 * tHealAbs / tMax);
+	end
+
 	return tHealBarLayout;
 end
 
@@ -1069,6 +1084,24 @@ local function _VUHDO_applyAbsorbBar(aLayout, tAllButtons)
 				end
 				VUHDO_paintAbsorbFromDisplayed(tHlBar);
 			end
+
+			-- Heal-absorb overlay (bar 18), independent of damage absorb (#19).
+			local tHealAbsBar = VUHDO_getHealAbsorbBar(tButton);
+			if (tHealAbsBar ~= nil) then
+				if (aLayout["hasHealAbsorb"] and (aLayout["healAbsorbEndPct"] or 0) > (aLayout["healAbsorbStartPct"] or 0)) then
+					local tHaColor = (VUHDO_PANEL_SETUP["BAR_COLORS"] or {})["HEAL_ABSORBS"];
+					if (tHaColor ~= nil) then
+						VUHDO_setStatusBarColorWithHealthAlpha(tHealAbsBar, tHaColor, tHlBar);
+					end
+					if (VUHDO_INDICATOR_CONFIG["CUSTOM"]["HEALTH_BAR"]["invertGrowth"]) then
+						tHealAbsBar:SetValueRange(aLayout["healAbsorbStartPct"], aLayout["healAbsorbEndPct"]);
+					else
+						tHealAbsBar:SetValueRange(aLayout["healAbsorbStartPct"], aLayout["healAbsorbEndPct"]);
+					end
+				else
+					tHealAbsBar:SetValueRange(0, 0);
+				end
+			end
 		end
 	end
 end
@@ -1118,6 +1151,9 @@ local function _VUHDO_updateIncHeal(aUnit)
 		for _, tButton in pairs(tAllButtons) do
 			VUHDO_clearIncBar(VUHDO_getIncHealBar(tButton));
 			VUHDO_clearIncBar(VUHDO_getOtherIncHealBar(tButton));
+			if (VUHDO_getHealAbsorbBar ~= nil) then
+				VUHDO_clearIncBar(VUHDO_getHealAbsorbBar(tButton));
+			end
 			tHlBar = VUHDO_getHealthBar(tButton, 1);
 			if (not tInfo["connected"] or tInfo["dead"]) then
 				VUHDO_setHealthBarValueInstant(tHlBar, 100);

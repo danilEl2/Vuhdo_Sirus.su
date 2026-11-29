@@ -578,6 +578,7 @@ local VUHDO_DEFAULT_CONFIG = {
 	["ABSORB_COLOR_LADDER"] = false,
 	["ABSORB_EXCESS_FRAME"] = false,
 	["ABSORB_SHOW_MY_INC"] = false,
+	["ABSORB_SHOW_HEAL_ABSORB"] = false,
 	["SHOW_OVERHEAL"] = true,
 	["SHOW_OWN_INCOMING"] = true,
 	["SHOW_TEXT_OVERHEAL"] = true,
@@ -590,10 +591,12 @@ local VUHDO_DEFAULT_CONFIG = {
 	["DETECT_DEBUFFS_IGNORE_NO_HARM"] = true,
 	["DETECT_DEBUFFS_IGNORE_MOVEMENT"] = true,
 	["DETECT_DEBUFFS_IGNORE_DURATION"] = true,
+	["DEBUFF_WARN_RANGE_ONLY"] = false,
 
 	["SMARTCAST_RESURRECT"] = true,
 	["SMARTCAST_CLEANSE"] = true,
 	["SMARTCAST_BUFF"] = false,
+	["SMARTCAST_BUFF_FULL_HP"] = false,
 
 	["SHOW_PLAYER_TAGS"] = true,
 	["OMIT_MAIN_TANKS"] = false,
@@ -1161,6 +1164,21 @@ local VUHDO_DEFAULT_PANEL_SETUP = {
 			["G"] = 0.42,
 			["B"] = 1,
 			["O"] = 0.92,
+			["TR"] = 1,
+			["TG"] = 1,
+			["TB"] = 1,
+			["TO"] = 1,
+			["useText"] = false,
+			["useBackground"] = true,
+			["useOpacity"] = true
+		},
+
+		-- Heal-absorb (Necrotic etc.) when UnitGetTotalHealAbsorbs exists (#19).
+		["HEAL_ABSORBS"] = {
+			["R"] = 0.55,
+			["G"] = 0.1,
+			["B"] = 0.8,
+			["O"] = 0.75,
 			["TR"] = 1,
 			["TG"] = 1,
 			["TB"] = 1,

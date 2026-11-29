@@ -399,3 +399,8 @@ VUHDO_I18N_LOAD_PROFILE = "Загрузить профиль";
 VUHDO_I18N_DC_SHIELD_NO_MACROS = "Нет свободных слотов в макросах.";
 VUHDO_I18N_BROKER_TOOLTIP_1 = "|cffffff00Левый клик|r чтобы показать меню опций";
 VUHDO_I18N_BROKER_TOOLTIP_2 = "|cffffff00Правый клик|r чтобы показать всплывающее меню";
+
+-- Sirus healer presets (P1)
+VUHDO_I18N_SIRUS_PRESET_APPLIED = "Применён пресет Sirus: ";
+VUHDO_I18N_SIRUS_PRESET_NO_CLASS = "Нет пресета Sirus для этого класса (Жрец / Паладин / Друид / Шаман).";
+VUHDO_I18N_SIRUS_PRESET_SEEDED = "Пресеты Sirus: +%d новых, %d обновлено.";
