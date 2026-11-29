@@ -24,7 +24,26 @@ local GetSpellInfo = GetSpellInfo;
 local pairs = pairs;
 local type = type;
 local strlower = strlower;
+local strtrim = strtrim;
 local _ = _;
+
+-- Resolve numeric spell ID input ("304704") to localized spell name for bindings / macros.
+function VUHDO_resolveSpellName(aSpellName)
+	if (aSpellName == nil or aSpellName == "") then
+		return aSpellName;
+	end
+
+	local tTrimmed = strtrim(aSpellName);
+	local tAsId = tonumber(tTrimmed);
+	if (tAsId ~= nil) then
+		local tById = GetSpellInfo(tAsId);
+		if (tById ~= nil) then
+			return tById;
+		end
+	end
+
+	return tTrimmed;
+end
 
 -- returns an array of numbers sequentially found in a string
 local tCnt;
@@ -510,7 +529,7 @@ end
 
 --
 function VUHDO_isSpellKnown(aSpellName)
-	return GetSpellInfo(aSpellName) ~= nil;
+	return GetSpellInfo(VUHDO_resolveSpellName(aSpellName)) ~= nil;
 end
 
 --

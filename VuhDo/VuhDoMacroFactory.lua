@@ -438,6 +438,7 @@ function VUHDO_initKeyboardMacros()
 		if (tSpell == nil or strlen(tSpell) == 0) then
 			tBindingName = tBindingName .. "\n|cff505050" .. VUHDO_I18N_UNASSIGNED .. "|r";
 		else
+			tSpell = VUHDO_resolveSpellName(tSpell);
 			if (VUHDO_SPELLS[tSpell] and VUHDO_SPELLS[tSpell].present) then
 				tBindingName = tBindingName .. "\n(|cff00ff00" .. tSpell .. "|r)";
 			elseif (VUHDO_isSpellKnown(tSpell)) then

@@ -170,7 +170,7 @@ local function VUHDO_setupHealButtonAttributes(aModiKey, aButtonId, anAction, aB
 			aButton:SetAttribute(aModiKey .. "type" .. aButtonId, "macro");
 			aButton:SetAttribute(aModiKey .. "macrotext" .. aButtonId, tMacroText);
 		else
-			tBaseSpell = strtrim(anAction);
+			tBaseSpell = VUHDO_resolveSpellName(anAction);
 			tSpellInfo = GetSpellInfo(tBaseSpell);
 			if (tSpellInfo ~= nil or (VUHDO_IN_COMBAT_RELOG and VUHDO_FAST_ACCESS_ACTIONS[anAction] == "S")) then
 				if (VUHDO_REZ_SPELLS_NAMES[tBaseSpell] ~= nil) then
