@@ -37,7 +37,7 @@
 
 ## Установка
 
-1. Скачайте архив из [Releases](https://github.com/danilEl2/Vuhdo_Sirus.su/releases) (тег **`v2.23.12`** или новее).
+1. Скачайте архив из [Releases](https://github.com/danilEl2/Vuhdo_Sirus.su/releases) (тег **`v2.23.9`** или новее).
 2. Распакуйте папки `VuhDo` и `VuhDoOptions` в `World of Warcraft\Interface\AddOns\`.
 3. Если установлен другой VuhDo — удалите или переименуйте его папки.
 4. Перезагрузите интерфейс: `/reload`.
@@ -72,7 +72,7 @@
 
 ## История изменений
 
-### v2.23.12 (stable)
+### v2.23.9 (stable)
 
 - Добавлено: цветовая лестница щита (`ABSORB_COLOR_LADDER`) — цвета 1–2× / 2–3× / 3×+ (`ABSORBS_OVER` / `ABSORBS_X2` / `ABSORBS_X3`)
 - Добавлено: excess-фрейм (`ABSORB_EXCESS_FRAME`) — щит сверх 1× как reverse-fill круг 0→100% до 5× с плавным lerp
