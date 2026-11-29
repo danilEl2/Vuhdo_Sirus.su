@@ -10,8 +10,6 @@ local VUHDO_getIncHealOnUnit;
 local VUHDO_getOwnIncHealOnUnit;
 local VUHDO_getOthersIncHealOnUnit;
 local VUHDO_getAbsorbOnUnit;
-local VUHDO_getUnitEffectiveHealth;
-local VUHDO_getUnitHealthPlusAbsorbPercent;
 local VUHDO_getDiffColor;
 local VUHDO_isPanelVisible;
 local VUHDO_updateManaBars;
@@ -79,8 +77,6 @@ function VUHDO_customHealthInitBurst()
 	VUHDO_getOwnIncHealOnUnit = VUHDO_GLOBAL["VUHDO_getOwnIncHealOnUnit"];
 	VUHDO_getOthersIncHealOnUnit = VUHDO_GLOBAL["VUHDO_getOthersIncHealOnUnit"];
 	VUHDO_getAbsorbOnUnit = VUHDO_GLOBAL["VUHDO_getAbsorbOnUnit"];
-	VUHDO_getUnitEffectiveHealth = VUHDO_GLOBAL["VUHDO_getUnitEffectiveHealth"];
-	VUHDO_getUnitHealthPlusAbsorbPercent = VUHDO_GLOBAL["VUHDO_getUnitHealthPlusAbsorbPercent"];
 	VUHDO_getDiffColor = VUHDO_GLOBAL["VUHDO_getDiffColor"];
 	VUHDO_isPanelVisible = VUHDO_GLOBAL["VUHDO_isPanelVisible"];
 	VUHDO_updateManaBars = VUHDO_GLOBAL["VUHDO_updateManaBars"];
@@ -131,6 +127,9 @@ local VUHDO_ABSORB_SHIELD_OVERLAY = [[Interface\RaidFrame\Shield-Overlay]];
 local VUHDO_ABSORB_SHIELD_OVERSHIELD = [[Interface\RaidFrame\Shield-Overshield]];
 local VUHDO_ABSORB_SEAM_OVERLAP_PX = 1;
 local VUHDO_INC_SEAM_OVERLAP_PX = 1;
+local tBarWidth;
+local tStart;
+local tAbsStart;
 
 local tDefaultAbsorbColor = {
 	["R"] = 0.66, ["G"] = 0.93, ["B"] = 1, ["O"] = 0.78,
@@ -158,6 +157,108 @@ local function VUHDO_getIncOverlapStartPct(anIncBar, aStartPct, aHealthPct)
 	end
 
 	return tStart;
+end
+
+-- Smooth HP: shift incoming by (displayed HP - target healthPct) so it stays
+-- on the visible tip while SetValue lerps. Absorb is a separate width lerp;
+-- its start is derived each frame from displayed HP (VUHDO_paintAbsorbFromDisplayed).
+local VUHDO_refreshSmoothHealOverlay;
+
+local function VUHDO_getSmoothOverlayDelta(aHlBar, aHealthPct)
+	if (aHlBar == nil or aHlBar["SetValueInstant"] == nil) then
+		return 0;
+	end
+	local tDisplayed = aHlBar["vuhdoSmoothCur"];
+	if (tDisplayed == nil) then
+		tDisplayed = aHlBar["value"] or 0;
+	end
+	return tDisplayed - (aHealthPct or 0);
+end
+
+-- Follow displayed HP. If start+width would pass 100, pin the same width from
+-- the right (overshield) instead of clamping 100–130 → 100–100 (щит пропадает).
+local function VUHDO_setShiftedValueRange(aBar, aStartPct, aEndPct, aDelta)
+	if (aBar == nil or aBar == VuhDoDummyStatusBar) then
+		return;
+	end
+
+	local tWidth = (aEndPct or 0) - (aStartPct or 0);
+	if (tWidth <= 0) then
+		aBar:SetValueRange(0, 0);
+		return;
+	end
+
+	aDelta = aDelta or 0;
+	if (aDelta == 0) then
+		aBar:SetValueRange(aStartPct, aEndPct);
+		return;
+	end
+
+	local tStart = aStartPct + aDelta;
+	local tEnd = tStart + tWidth;
+	if (tEnd > 100) then
+		tStart = max(0, 100 - tWidth);
+		tEnd = 100;
+	elseif (tStart < 0) then
+		tStart = 0;
+		tEnd = tWidth;
+		if (tEnd > 100) then
+			tEnd = 100;
+		end
+	end
+
+	aBar:SetValueRange(tStart, tEnd);
+end
+
+local function VUHDO_ensureSmoothHealOverlay(aHlBar, aButton, aHealthPct)
+	if (aHlBar == nil or aHlBar["SetValueInstant"] == nil) then
+		if (aHlBar ~= nil) then
+			aHlBar["vuhdoOverlay"] = nil;
+			aHlBar["vuhdoOnSmoothStep"] = nil;
+		end
+		return 0;
+	end
+
+	local tO = aHlBar["vuhdoOverlay"];
+	if (tO == nil) then
+		tO = {};
+		aHlBar["vuhdoOverlay"] = tO;
+		aHlBar["vuhdoOnSmoothStep"] = VUHDO_refreshSmoothHealOverlay;
+	end
+
+	tO["button"] = aButton;
+	tO["healthPct"] = aHealthPct or 0;
+	local tDisplayed = aHlBar["vuhdoSmoothCur"];
+	if (tDisplayed == nil) then
+		tDisplayed = aHlBar["value"] or 0;
+	end
+	return tDisplayed - tO["healthPct"];
+end
+
+local function VUHDO_paintSmoothHealOverlayRanges(aHlBar, aOverlay, aDelta)
+	if (aHlBar == nil or aOverlay == nil or aOverlay["button"] == nil) then
+		return;
+	end
+
+	local tButton = aOverlay["button"];
+	local tIncBar = VUHDO_getIncHealBar(tButton);
+	local tOtherIncBar = VUHDO_getOtherIncHealBar(tButton);
+
+	if (aOverlay["hasOtherInc"] and aOverlay["otherIncEndPct"] > aOverlay["otherIncStartPct"]) then
+		VUHDO_setShiftedValueRange(tOtherIncBar, aOverlay["otherIncStartPct"], aOverlay["otherIncEndPct"], aDelta);
+	end
+
+	if (aOverlay["hasInc"] and aOverlay["incEndPct"] > aOverlay["incStartPct"]) then
+		VUHDO_setShiftedValueRange(tIncBar, aOverlay["incStartPct"], aOverlay["incEndPct"], aDelta);
+	end
+end
+
+VUHDO_refreshSmoothHealOverlay = function(aHlBar)
+	local tO = aHlBar and aHlBar["vuhdoOverlay"];
+	if (tO ~= nil) then
+		VUHDO_paintSmoothHealOverlayRanges(aHlBar, tO, VUHDO_getSmoothOverlayDelta(aHlBar, tO["healthPct"]));
+	end
+	VUHDO_paintAbsorbFromDisplayed(aHlBar);
 end
 
 --
@@ -224,6 +325,7 @@ end
 
 --
 local tAbsBarTex;
+local tHlO;
 local function VUHDO_updateAbsorbOverlay(anAbsBar, aShow, aHealthBar)
 	local tOverlay = anAbsBar["vuhdoAbsorbOverlay"];
 
@@ -267,10 +369,15 @@ local function VUHDO_getOrCreateOverAbsorbGlow(anAbsBar)
 end
 
 --
+-- Glow at the absorb tip. Respects abs-bar txOrient (1 L→R, 2 R→L, 3 B→T, 4 T→B)
+-- and HEALTH_BAR.invertGrowth. Horizontal: LEFT/RIGHT; vertical: TOP/BOTTOM.
 local function VUHDO_updateOverAbsorbGlow(anAbsBar, aShow, aHealthBar)
 	local tGlow = anAbsBar["vuhdoOverAbsorbGlow"];
 	local tAnchor;
 	local tHlTex;
+	local tOrient;
+	local tInvert;
+	local tTipAtStart;
 
 	if (tGlow == nil) then
 		return;
@@ -283,7 +390,6 @@ local function VUHDO_updateOverAbsorbGlow(anAbsBar, aShow, aHealthBar)
 
 	tAbsBarTex = anAbsBar:GetStatusBarTexture();
 	tAnchor = tAbsBarTex;
-	-- На полном HP текстура абсорба может быть нулевой ширины — якорим glow к краю HP.
 	if (aHealthBar ~= nil) then
 		tHlTex = aHealthBar:GetStatusBarTexture();
 		if (tHlTex ~= nil and (tAbsBarTex == nil or not tAbsBarTex:IsShown() or tAbsBarTex:GetWidth() < 1)) then
@@ -296,14 +402,43 @@ local function VUHDO_updateOverAbsorbGlow(anAbsBar, aShow, aHealthBar)
 		return;
 	end
 
-	tGlow:SetWidth(16);
-	tGlow:SetHeight(anAbsBar:GetHeight() + 5);
+	tOrient = anAbsBar["txOrient"] or 1;
+	tInvert = VUHDO_INDICATOR_CONFIG["CUSTOM"]["HEALTH_BAR"]["invertGrowth"];
 	tGlow:ClearAllPoints();
 
-	if (VUHDO_INDICATOR_CONFIG["CUSTOM"]["HEALTH_BAR"]["invertGrowth"]) then
-		tGlow:SetPoint("RIGHT", tAnchor, "LEFT", -7, 0);
+	if (tOrient == 3 or tOrient == 4) then
+		-- Vertical bars: glow on the growth tip (top or bottom).
+		-- Rotate Shield-Overshield UVs 90° so the strip runs along the tip edge;
+		-- tipAtStart mirrors so the gradient still faces into the bar.
+		tGlow:SetHeight(16);
+		tGlow:SetWidth(anAbsBar:GetWidth() + 5);
+		tTipAtStart = (tOrient == 4);
+		if (tInvert) then
+			tTipAtStart = not tTipAtStart;
+		end
+		if (tTipAtStart) then
+			tGlow:SetTexCoord(0, 0, 1, 0, 0, 1, 1, 1);
+			tGlow:SetPoint("TOP", tAnchor, "BOTTOM", 0, 7);
+		else
+			tGlow:SetTexCoord(0, 1, 1, 1, 0, 0, 1, 0);
+			tGlow:SetPoint("BOTTOM", tAnchor, "TOP", 0, -7);
+		end
 	else
-		tGlow:SetPoint("LEFT", tAnchor, "RIGHT", -7, 0);
+		-- Horizontal bars: glow on left or right tip; tipAtStart flips U.
+		tGlow:SetWidth(16);
+		tGlow:SetHeight(anAbsBar:GetHeight() + 5);
+		tTipAtStart = (tOrient == 2);
+		if (tInvert) then
+			tTipAtStart = not tTipAtStart;
+		end
+		if (tTipAtStart) then
+			tGlow:SetTexCoord(1, 0, 0, 1);
+			-- Mirror of RIGHT tip: +7 pulls the 16px strip onto the bar edge.
+			tGlow:SetPoint("RIGHT", tAnchor, "LEFT", 7, 0);
+		else
+			tGlow:SetTexCoord(0, 1, 0, 1);
+			tGlow:SetPoint("LEFT", tAnchor, "RIGHT", -7, 0);
+		end
 	end
 
 	if (aHealthBar ~= nil) then
@@ -321,6 +456,7 @@ function VUHDO_initAbsorbBarVisuals(anAbsBar)
 		return;
 	end
 
+	anAbsBar["vuhdoAbsorbTexFull"] = nil;
 	VUHDO_applyAbsorbBarTexture(anAbsBar, false);
 	VUHDO_getOrCreateAbsorbOverlay(anAbsBar):Hide();
 	VUHDO_getOrCreateOverAbsorbGlow(anAbsBar):Hide();
@@ -331,7 +467,8 @@ local function VUHDO_getUnitHealthModiPercent(anInfo, aModifier)
 	if (anInfo["healthmax"] == 0) then
 		return 0;
 	else
-		return 100 * (anInfo["health"] + aModifier) / anInfo["healthmax"];
+		-- Clamp: health + absorb (+inc) must not show >100% in life text.
+		return min(100, 100 * (anInfo["health"] + aModifier) / anInfo["healthmax"]);
 	end
 end
 
@@ -373,6 +510,122 @@ local function VUHDO_setStatusBarColorWithHealthAlpha(aBar, aColor, aHealthBar)
 	end
 end
 
+-- Derive AbsBar range from displayed HP + displayed absorb width.
+-- Incoming still uses overlay target widths (not lerped).
+-- Mode A clips to 100; if clip would kill the bar (HP leaving full overshield),
+-- pin the same width from the right instead of 100–100.
+function VUHDO_paintAbsorbFromDisplayed(aHlBar)
+	if (aHlBar == nil) then
+		return;
+	end
+
+	local tAbsBar = aHlBar["vuhdoAbsorbBar"];
+	local tO = aHlBar["vuhdoOverlay"];
+	if (tAbsBar == nil and tO ~= nil and tO["button"] ~= nil) then
+		tAbsBar = VUHDO_getHealthBar(tO["button"], 17);
+		aHlBar["vuhdoAbsorbBar"] = tAbsBar;
+	end
+
+	if (tAbsBar == nil or tAbsBar == VuhDoDummyStatusBar) then
+		return;
+	end
+
+	local tW = aHlBar["vuhdoAbsorbWidthCur"];
+	if (tW == nil) then
+		tW = aHlBar["vuhdoAbsorbWidthTarget"] or 0;
+	end
+
+	if (tW <= 0.12) then
+		tAbsBar:SetValueRange(0, 0);
+		VUHDO_updateAbsorbOverlay(tAbsBar, false);
+		VUHDO_updateOverAbsorbGlow(tAbsBar, false);
+		return;
+	end
+
+	local tHp = aHlBar["vuhdoSmoothCur"];
+	if (tHp == nil) then
+		tHp = aHlBar["value"] or 0;
+	end
+
+	local tIncW = 0;
+	if (tO ~= nil) then
+		if (tO["hasOtherInc"] and tO["otherIncEndPct"] ~= nil) then
+			tIncW = tO["otherIncEndPct"] - (tO["healthPct"] or 0);
+		elseif (tO["hasInc"] and tO["incEndPct"] ~= nil) then
+			tIncW = tO["incEndPct"] - (tO["healthPct"] or 0);
+		end
+		if (tIncW < 0) then
+			tIncW = 0;
+		end
+	end
+
+	local tIncEnd = tHp + tIncW;
+	local tStart;
+	local tEnd;
+	local tFromRight = false;
+
+	if (tIncEnd >= 100) then
+		tFromRight = true;
+		tEnd = 100;
+		tStart = max(0, 100 - tW);
+	else
+		tStart = tIncEnd;
+		if (tStart < 0) then
+			tStart = 0;
+		end
+		tEnd = tStart + tW;
+		if (tEnd > 100) then
+			tEnd = 100;
+			-- Tip-mode clip that shrinks visible width looks like a "min" jump on
+			-- small max-HP ticks (#17). Pin full width from the right whenever
+			-- overflow would truncate the shield (not only residual ≤0.12).
+			if ((tEnd - tStart) + 0.01 < tW) then
+				tFromRight = true;
+				tStart = max(0, 100 - tW);
+			end
+		end
+	end
+
+	if ((not tFromRight) and tIncW > 0) then
+		local tOrient = tAbsBar["txOrient"] or 1;
+		if (tOrient == 3 or tOrient == 4) then
+			tBarWidth = tAbsBar:GetHeight();
+		else
+			tBarWidth = tAbsBar:GetWidth();
+		end
+		if (tBarWidth > 0) then
+			tStart = tStart - (100 * VUHDO_ABSORB_SEAM_OVERLAP_PX / tBarWidth);
+			if (tStart < 0) then
+				tStart = 0;
+			end
+		end
+	end
+
+	if (tEnd <= tStart) then
+		tAbsBar:SetValueRange(0, 0);
+		VUHDO_updateAbsorbOverlay(tAbsBar, false);
+		VUHDO_updateOverAbsorbGlow(tAbsBar, false);
+		return;
+	end
+
+	tAbsBar:SetValueRange(tStart, tEnd);
+
+	local tIsFull = tHp >= 100;
+	-- Strict >: shield that only fills to 100% is not over-absorb.
+	local tHasOver = (tHp + tIncW + tW) > 100;
+	if (tAbsBar["vuhdoAbsorbTexFull"] ~= tIsFull) then
+		tAbsBar["vuhdoAbsorbTexFull"] = tIsFull;
+		VUHDO_applyAbsorbBarTexture(tAbsBar, tIsFull);
+	elseif (tAbsBar:GetStatusBarTexture() == nil) then
+		VUHDO_applyAbsorbBarTexture(tAbsBar, tIsFull);
+		tAbsBar["vuhdoAbsorbTexFull"] = tIsFull;
+	end
+	VUHDO_setStatusBarColorWithHealthAlpha(tAbsBar, VUHDO_getAbsorbBarColor(tIsFull, tHasOver), aHlBar);
+	VUHDO_updateAbsorbOverlay(tAbsBar, not tIsFull, aHlBar);
+	-- Glow on over-absorb even when HP is not full (TT_510: edge glow when shield exceeds max HP).
+	VUHDO_updateOverAbsorbGlow(tAbsBar, tHasOver, aHlBar);
+end
+
 --
 local function VUHDO_getKiloText(aNumber, aSetup)
 	if (abs(aNumber) < 100 or aSetup["LIFE_TEXT"]["verbose"]) then
@@ -394,38 +647,42 @@ local tHealBarLayout = {
 	["otherIncStartPct"] = 0,
 	["otherIncEndPct"] = 0,
 	["amountAbs"] = 0,
+	["absorbWidthPct"] = 0,
 	["hasAbsorb"] = false,
 	["hasOverAbsorb"] = false,
 	["isHealthFull"] = false,
 };
 
+-- ИНВАРИАНТЫ overshield:
+-- 1) tBarDenom ВСЕГДА = max HP. Нельзя tBarDenom = health + absorb.
+--    Иначе full HP + щит ≥ max → HP сжимается, abs-бар максимум ~половина фрейма.
+-- 2) Если absorbStart >= max HP — overlay СПРАВА поверх HP:
+--    absorbEndPct = 100, absorbStartPct = 100 - 100 * absorb / maxHP.
+-- 3) Ширина щита (absorbWidthPct) lerp'ится отдельно; позиция каждый кадр
+--    от displayed HP. Режим B (справа), если displayed HP+inc >= 100.
+-- 4) Пока HP едет вниз и HP+щит > max: не клампить сдвиг в 100–100.
+--    Overflow справа той же шириной, как overshield.
+-- Pure layout: reads anInfo + absorb/inc amounts, writes only into tHealBarLayout.
+-- health / healthmax / vuhdoMaxHpFill* are owned by VUHDO_setHealth so absorb /
+-- heal-comm / bouquet paths cannot clobber the model before UNIT_HEALTH (damage
+-- flash lifeLossPerc and emergency sort stay correct).
 local function VUHDO_computeHealBarLayout(anInfo, aUnit, aMyInc, aOtherInc)
 	if (anInfo == nil) then
 		return nil;
 	end
 
-	if (aUnit ~= nil and UnitExists(aUnit)) then
-		local tLiveMax = UnitHealthMax(aUnit);
-		local tLiveHealth = UnitHealth(aUnit);
-		if (tLiveMax > 0 and tLiveMax ~= anInfo["healthmax"]) then
-			anInfo["healthmax"] = tLiveMax;
-		end
-		if (tLiveHealth >= 0) then
-			anInfo["health"] = tLiveHealth;
-		end
-	end
-
-	if (anInfo["healthmax"] <= 0) then
+	local tMax = anInfo["healthmax"];
+	local tHealth = anInfo["health"];
+	if (tMax == nil or tMax <= 0 or tHealth == nil) then
 		return nil;
 	end
 
 	tHealBarLayout["amountAbs"] = 0;
+	tHealBarLayout["absorbWidthPct"] = 0;
 	if (VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
 		tHealBarLayout["amountAbs"] = VUHDO_getAbsorbOnUnit(aUnit);
 	end
 
-	local tMax = anInfo["healthmax"];
-	local tHealth = anInfo["health"];
 	local tAbs = tHealBarLayout["amountAbs"];
 	aMyInc = aMyInc or 0;
 	aOtherInc = aOtherInc or 0;
@@ -446,7 +703,7 @@ local function VUHDO_computeHealBarLayout(anInfo, aUnit, aMyInc, aOtherInc)
 	local tHealthPlusMyInc = tHealth + tEffectiveMy;
 	local tHealthPlusInc = tHealth + tEffectiveInc;
 
-	-- Всегда шкала от max HP: не сжимаем HP ради overshield.
+	-- Шкала всегда от max HP. Не расширять denom до health+absorb (бар 50/50).
 	local tBarDenom = tMax;
 
 	tHealBarLayout["healthPct"] = min(100, 100 * tHealth / tBarDenom);
@@ -470,12 +727,15 @@ local function VUHDO_computeHealBarLayout(anInfo, aUnit, aMyInc, aOtherInc)
 	local tAbsorbStart = tHealth + tEffectiveInc;
 	tHealBarLayout["hasAbsorb"] = tAbs > 0 and anInfo["connected"] and not anInfo["dead"];
 	tHealBarLayout["isHealthFull"] = tHealth >= tMax;
+	if (tAbs > 0) then
+		tHealBarLayout["absorbWidthPct"] = min(100, 100 * tAbs / tMax);
+	end
 
 	local tHealthPlusIncAbs = tHealth + tEffectiveInc + tAbs;
-	tHealBarLayout["hasOverAbsorb"] = tHealBarLayout["hasAbsorb"] and tHealthPlusIncAbs >= tMax;
+	tHealBarLayout["hasOverAbsorb"] = tHealBarLayout["hasAbsorb"] and tHealthPlusIncAbs > tMax;
 
 	if (tHealBarLayout["hasAbsorb"] and tAbsorbStart >= tMax) then
-		-- Полный HP: рисуем щит поверх бара справа по доле absorb/maxHP (не делим фрейм 50/50).
+		-- Overlay from the right; paintAbsorbFromDisplayed derives tFromRight from displayed HP.
 		tHealBarLayout["absorbEndPct"] = 100;
 		tHealBarLayout["absorbStartPct"] = max(0, 100 - 100 * tAbs / tMax);
 	else
@@ -490,50 +750,40 @@ end
 local tAbsBar;
 local tHlBar;
 local tLayout;
+local tSmoothDelta;
+local tOverlay;
+local tWidthPct;
 local function _VUHDO_applyAbsorbBar(aLayout, tAllButtons)
 	if (aLayout == nil or tAllButtons == nil) then
 		return;
 	end
 
-	if (VUHDO_CONFIG["SHOW_ABSORBS"] == false or not aLayout["hasAbsorb"]
-		or aLayout["absorbEndPct"] <= aLayout["absorbStartPct"]) then
-		for _, tButton in pairs(tAllButtons) do
-			tAbsBar = VUHDO_getHealthBar(tButton, 17);
-			tHlBar = VUHDO_getHealthBar(tButton, 1);
-			if (VUHDO_INDICATOR_CONFIG["CUSTOM"]["HEALTH_BAR"]["invertGrowth"]) then
-				tAbsBar:SetValueRange(0, 0);
-			else
-				tAbsBar:SetValue(0);
-			end
-			VUHDO_updateAbsorbOverlay(tAbsBar, false);
-			VUHDO_updateOverAbsorbGlow(tAbsBar, false, tHlBar);
-		end
-		return;
+	tWidthPct = aLayout["absorbWidthPct"] or 0;
+	if (VUHDO_CONFIG["SHOW_ABSORBS"] == false) then
+		tWidthPct = 0;
+	elseif (not aLayout["hasAbsorb"]) then
+		tWidthPct = 0;
 	end
-
-	tAbsColor = VUHDO_getAbsorbBarColor(aLayout["isHealthFull"], aLayout["hasOverAbsorb"]);
 
 	for _, tButton in pairs(tAllButtons) do
 		tAbsBar = VUHDO_getHealthBar(tButton, 17);
 		tHlBar = VUHDO_getHealthBar(tButton, 1);
-		VUHDO_applyAbsorbBarTexture(tAbsBar, aLayout["isHealthFull"]);
+		if (tHlBar ~= nil and tHlBar ~= VuhDoDummyStatusBar) then
+			tHlBar["vuhdoAbsorbBar"] = tAbsBar;
+			VUHDO_ensureSmoothHealOverlay(tHlBar, tButton, aLayout["healthPct"]);
+			tOverlay = tHlBar["vuhdoOverlay"];
+			if (tOverlay ~= nil) then
+				tOverlay["hasAbsorb"] = tWidthPct > 0
+					or (tHlBar["vuhdoAbsorbWidthCur"] or 0) > 0.12;
+			end
 
-		tAbsStart = aLayout["absorbStartPct"];
-		if (aLayout["incEndPct"] > aLayout["incStartPct"] and not aLayout["isHealthFull"]) then
-			tBarWidth = tAbsBar:GetWidth();
-			if (tBarWidth > 0) then
-				tAbsStart = tAbsStart - (100 * VUHDO_ABSORB_SEAM_OVERLAP_PX / tBarWidth);
-				if (tAbsStart < 0) then
-					tAbsStart = 0;
-				end
+			if (VUHDO_CONFIG["SHOW_ABSORBS"] == false) then
+				VUHDO_setAbsorbWidthInstant(tHlBar, 0);
+			else
+				VUHDO_setAbsorbWidthSmoothed(tHlBar, tWidthPct);
+				VUHDO_paintAbsorbFromDisplayed(tHlBar);
 			end
 		end
-
-		tAbsBar:SetValueRange(tAbsStart, aLayout["absorbEndPct"]);
-		VUHDO_setStatusBarColorWithHealthAlpha(tAbsBar, tAbsColor, tHlBar);
-		-- Overlay-штриховка на missing HP; на полном HP — спокойный fill без паттерна.
-		VUHDO_updateAbsorbOverlay(tAbsBar, not aLayout["isHealthFull"], tHlBar);
-		VUHDO_updateOverAbsorbGlow(tAbsBar, aLayout["hasOverAbsorb"] and aLayout["isHealthFull"], tHlBar);
 	end
 end
 
@@ -582,7 +832,15 @@ local function _VUHDO_updateIncHeal(aUnit)
 		for _, tButton in pairs(tAllButtons) do
 			VUHDO_clearIncBar(VUHDO_getIncHealBar(tButton));
 			VUHDO_clearIncBar(VUHDO_getOtherIncHealBar(tButton));
-			VUHDO_getHealthBar(tButton, 1):SetValue(VUHDO_getUnitHealthPercent(tInfo));
+			tHlBar = VUHDO_getHealthBar(tButton, 1);
+			if (not tInfo["connected"] or tInfo["dead"]) then
+				VUHDO_setHealthBarValueInstant(tHlBar, 100);
+			else
+				VUHDO_setAbsorbWidthInstant(tHlBar, 0);
+				tHlBar["vuhdoOverlay"] = nil;
+				tHlBar["vuhdoOnSmoothStep"] = nil;
+				tHlBar:SetValue(VUHDO_getUnitHealthPercent(tInfo));
+			end
 			VUHDO_refreshHlBarBorderForButton(tButton, aUnit);
 		end
 		return;
@@ -603,49 +861,71 @@ local function _VUHDO_updateIncHeal(aUnit)
 		for _, tButton in pairs(tAllButtons) do
 			tIncBar = VUHDO_getIncHealBar(tButton);
 			tOtherIncBar = VUHDO_getOtherIncHealBar(tButton);
+			tHlBar = VUHDO_getHealthBar(tButton, 1);
+			tSmoothDelta = VUHDO_ensureSmoothHealOverlay(tHlBar, tButton, tLayout["healthPct"]);
+			tOverlay = tHlBar and tHlBar["vuhdoOverlay"];
 
 			if (VUHDO_CONFIG["ABSORB_SHOW_MY_INC"]) then
 				if (tLayout["otherIncEndPct"] > tLayout["otherIncStartPct"]) then
-					tOtherIncBar:SetValueRange(
-						VUHDO_getIncOverlapStartPct(tOtherIncBar, tLayout["otherIncStartPct"], tLayout["healthPct"]),
-						tLayout["otherIncEndPct"]);
+					tStart = VUHDO_getIncOverlapStartPct(tOtherIncBar, tLayout["otherIncStartPct"], tLayout["healthPct"]);
+					if (tOverlay ~= nil) then
+						tOverlay["hasOtherInc"] = true;
+						tOverlay["otherIncStartPct"] = tStart;
+						tOverlay["otherIncEndPct"] = tLayout["otherIncEndPct"];
+					end
+					VUHDO_setShiftedValueRange(tOtherIncBar, tStart, tLayout["otherIncEndPct"], tSmoothDelta);
 
 					if (tOtherIncColor["R"] == -1) then
-						tOtherIncColor["R"], tOtherIncColor["G"], tOtherIncColor["B"] = VUHDO_getHealthBar(tButton, 1):GetStatusBarColor();
+						tOtherIncColor["R"], tOtherIncColor["G"], tOtherIncColor["B"] = tHlBar:GetStatusBarColor();
 						tOtherIncColor = VUHDO_getDiffColor(tOtherIncColor, VUHDO_PANEL_SETUP["BAR_COLORS"]["INCOMING_OTHERS"]);
 					end
 
-					VUHDO_setStatusBarColorWithHealthAlpha(tOtherIncBar, tOtherIncColor, VUHDO_getHealthBar(tButton, 1));
+					VUHDO_setStatusBarColorWithHealthAlpha(tOtherIncBar, tOtherIncColor, tHlBar);
 				else
 					VUHDO_clearIncBar(tOtherIncBar);
+					if (tOverlay ~= nil) then
+						tOverlay["hasOtherInc"] = false;
+					end
 				end
 
 				if (tLayout["myIncEndPct"] > tLayout["myIncStartPct"]) then
-					tIncBar:SetValueRange(
-						VUHDO_getIncOverlapStartPct(tIncBar, tLayout["myIncStartPct"], tLayout["healthPct"]),
-						tLayout["myIncEndPct"]);
+					tStart = VUHDO_getIncOverlapStartPct(tIncBar, tLayout["myIncStartPct"], tLayout["healthPct"]);
+					if (tOverlay ~= nil) then
+						tOverlay["hasInc"] = true;
+						tOverlay["incStartPct"] = tStart;
+						tOverlay["incEndPct"] = tLayout["myIncEndPct"];
+					end
+					VUHDO_setShiftedValueRange(tIncBar, tStart, tLayout["myIncEndPct"], tSmoothDelta);
 
 					if (tIncColor["R"] == -1) then
-						tIncColor["R"], tIncColor["G"], tIncColor["B"] = VUHDO_getHealthBar(tButton, 1):GetStatusBarColor();
+						tIncColor["R"], tIncColor["G"], tIncColor["B"] = tHlBar:GetStatusBarColor();
 						tIncColor = VUHDO_getDiffColor(tIncColor, VUHDO_PANEL_SETUP["BAR_COLORS"]["INCOMING"]);
 					end
 
-					VUHDO_setStatusBarColorWithHealthAlpha(tIncBar, tIncColor, VUHDO_getHealthBar(tButton, 1));
+					VUHDO_setStatusBarColorWithHealthAlpha(tIncBar, tIncColor, tHlBar);
 				else
 					VUHDO_clearIncBar(tIncBar);
+					if (tOverlay ~= nil) then
+						tOverlay["hasInc"] = false;
+					end
 				end
 			else
 				VUHDO_clearIncBar(tOtherIncBar);
-				tIncBar:SetValueRange(
-					VUHDO_getIncOverlapStartPct(tIncBar, tLayout["incStartPct"], tLayout["healthPct"]),
-					tLayout["incEndPct"]);
+				tStart = VUHDO_getIncOverlapStartPct(tIncBar, tLayout["incStartPct"], tLayout["healthPct"]);
+				if (tOverlay ~= nil) then
+					tOverlay["hasOtherInc"] = false;
+					tOverlay["hasInc"] = true;
+					tOverlay["incStartPct"] = tStart;
+					tOverlay["incEndPct"] = tLayout["incEndPct"];
+				end
+				VUHDO_setShiftedValueRange(tIncBar, tStart, tLayout["incEndPct"], tSmoothDelta);
 
 				if (tIncColor["R"] == -1) then
-					tIncColor["R"], tIncColor["G"], tIncColor["B"] = VUHDO_getHealthBar(tButton, 1):GetStatusBarColor();
+					tIncColor["R"], tIncColor["G"], tIncColor["B"] = tHlBar:GetStatusBarColor();
 					tIncColor = VUHDO_getDiffColor(tIncColor, VUHDO_PANEL_SETUP["BAR_COLORS"]["INCOMING"]);
 				end
 
-				VUHDO_setStatusBarColorWithHealthAlpha(tIncBar, tIncColor, VUHDO_getHealthBar(tButton, 1));
+				VUHDO_setStatusBarColorWithHealthAlpha(tIncBar, tIncColor, tHlBar);
 			end
 
 			tOverhealSetup = VUHDO_PANEL_SETUP[VUHDO_BUTTON_CACHE[tButton]]["OVERHEAL_TEXT"];
@@ -655,15 +935,15 @@ local function _VUHDO_updateIncHeal(aUnit)
 				tScale = tOverhealSetup["scale"];
 				if (tOverheal > 0) then
 					if (tRatio < 1) then
-						VUHDO_getOverhealPanel(VUHDO_getHealthBar(tButton, 1)):SetScale((0.5 + tRatio) * tScale);
+						VUHDO_getOverhealPanel(tHlBar):SetScale((0.5 + tRatio) * tScale);
 					else
-						VUHDO_getOverhealPanel(VUHDO_getHealthBar(tButton, 1)):SetScale(1.5 * tScale);
+						VUHDO_getOverhealPanel(tHlBar):SetScale(1.5 * tScale);
 					end
 
-					VUHDO_getOverhealText(VUHDO_getHealthBar(tButton, 1)):SetText(
+					VUHDO_getOverhealText(tHlBar):SetText(
 						"+" .. floor(tOverheal * 0.01) * 0.1 .. "k");
 				else
-					VUHDO_getOverhealText(VUHDO_getHealthBar(tButton, 1)):SetText("");
+					VUHDO_getOverhealText(tHlBar):SetText("");
 				end
 			end
 
@@ -673,9 +953,15 @@ local function _VUHDO_updateIncHeal(aUnit)
 		for _, tButton in pairs(tAllButtons) do
 			VUHDO_clearIncBar(VUHDO_getIncHealBar(tButton));
 			VUHDO_clearIncBar(VUHDO_getOtherIncHealBar(tButton));
+			tHlBar = VUHDO_getHealthBar(tButton, 1);
+			tOverlay = tHlBar and tHlBar["vuhdoOverlay"];
+			if (tOverlay ~= nil) then
+				tOverlay["hasInc"] = false;
+				tOverlay["hasOtherInc"] = false;
+			end
 			tOverhealSetup = VUHDO_PANEL_SETUP[VUHDO_BUTTON_CACHE[tButton]]["OVERHEAL_TEXT"];
 			if (tOverhealSetup["show"]) then
-				VUHDO_getOverhealText(VUHDO_getHealthBar(tButton, 1)):SetText("");
+				VUHDO_getOverhealText(tHlBar):SetText("");
 			end
 		end
 	end
@@ -683,11 +969,21 @@ local function _VUHDO_updateIncHeal(aUnit)
 	_VUHDO_applyAbsorbBar(tLayout, tAllButtons);
 
 	for _, tButton in pairs(tAllButtons) do
-		VUHDO_getHealthBar(tButton, 1):SetValue(tLayout["healthPct"]);
-		VUHDO_refreshHlBarBorderForButton(tButton, aUnit);
-		if (VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
-			VUHDO_customizeText(tButton, 2, false);
+		tHlBar = VUHDO_getHealthBar(tButton, 1);
+		-- Dead / DC: full bar is intentional; never lerp up/down into that state.
+		if (not tInfo["connected"] or tInfo["dead"]) then
+			tHlBar["vuhdoOverlay"] = nil;
+			tHlBar["vuhdoOnSmoothStep"] = nil;
+			VUHDO_setHealthBarValueInstant(tHlBar, 100);
+		else
+			tHlBar:SetValue(tLayout["healthPct"]);
+			if (tHlBar["vuhdoOnSmoothStep"] ~= nil) then
+				tHlBar["vuhdoOnSmoothStep"](tHlBar);
+			end
 		end
+		VUHDO_refreshHlBarBorderForButton(tButton, aUnit);
+		-- Life text is refreshed by VUHDO_updateHealthBarsFor (modes 2/3/9/…);
+		-- do not call customizeText here — that duplicated work on every UNIT_HEALTH / mode 9.
 	end
 end
 
@@ -860,27 +1156,35 @@ function VUHDO_customizeText(aButton, aMode, anIsTarget)
 	end
 
 	-- Life Text
+	-- Percent: health+absorb(+inc), clamped ≤100%.
+	-- Missing: HP hole only — absorb must not hide how much to top off.
+	-- Left: same sum as Percent, but numerator clamped to max (no "22k / 20k").
 	if (tIsLife and tIsShowLife) then
 		tAmountInc = VUHDO_getIncHealOnUnit(tInfo["name"]);
 		tAmountAbs = VUHDO_getAbsorbOnUnit(tUnit);
 
-		tLifeAmount = tInfo["health"] + tAmountAbs;
-		if (sIsOverhealText) then
-			tLifeAmount = tLifeAmount + tAmountInc;
-		end
-
-		if (1 == tLifeConfig["mode"] or anIsTarget) then -- VUHDO_LT_MODE_PERCENT
-			tLifeString = floor(VUHDO_getUnitHealthModiPercent(tInfo, tLifeAmount - tInfo["health"])) .. "%";
-		elseif (3 == tLifeConfig["mode"]) then -- VUHDO_LT_MODE_MISSING
-			tMissLife = tLifeAmount - tInfo["healthmax"];
+		if (3 == tLifeConfig["mode"]) then -- VUHDO_LT_MODE_MISSING
+			tMissLife = tInfo["health"] - tInfo["healthmax"];
 			if (tMissLife < -10) then
 				tLifeString = VUHDO_getKiloText(tMissLife, tSetup);
 			else
 				tLifeString = "";
 			end
-		else -- VUHDO_LT_MODE_LEFT
-			tLifeString = VUHDO_getKiloText(tLifeAmount, tSetup) .. " / " ..
-							  VUHDO_getKiloText(tInfo["healthmax"], tSetup);
+		else
+			tLifeAmount = tInfo["health"] + tAmountAbs;
+			if (sIsOverhealText) then
+				tLifeAmount = tLifeAmount + tAmountInc;
+			end
+
+			if (1 == tLifeConfig["mode"] or anIsTarget) then -- VUHDO_LT_MODE_PERCENT
+				tLifeString = floor(VUHDO_getUnitHealthModiPercent(tInfo, tLifeAmount - tInfo["health"])) .. "%";
+			else -- VUHDO_LT_MODE_LEFT
+				if (tLifeAmount > tInfo["healthmax"]) then
+					tLifeAmount = tInfo["healthmax"];
+				end
+				tLifeString = VUHDO_getKiloText(tLifeAmount, tSetup) .. " / " ..
+								  VUHDO_getKiloText(tInfo["healthmax"], tSetup);
+			end
 		end
 
 		if (not tIsLifeInName) then
@@ -912,11 +1216,15 @@ local VUHDO_customizeText = VUHDO_customizeText;
 --
 local tUnit;
 local tInfo;
+local tDeadHlBar;
 function VUHDO_customizeBarSize(aButton)
 	tUnit, tInfo = VUHDO_getDisplayUnit(aButton);
 
 	if (tInfo == nil) then
-		VUHDO_getHealthBar(aButton, 1):SetValue(100);
+		tDeadHlBar = VUHDO_getHealthBar(aButton, 1);
+		tDeadHlBar["vuhdoOverlay"] = nil;
+		tDeadHlBar["vuhdoOnSmoothStep"] = nil;
+		VUHDO_setHealthBarValueInstant(tDeadHlBar, 100);
 		VUHDO_getHealthBar(aButton, 3):SetValue(100);
 		VUHDO_getHealthBar(aButton, 8):SetValue(100);
 		VUHDO_getIncHealBar(aButton):SetValue(0);
@@ -924,7 +1232,10 @@ function VUHDO_customizeBarSize(aButton)
 		VUHDO_getHealthBar(aButton, 17):SetValue(0);
 		VUHDO_getHealthBar(aButton, 2):SetValue(0);
 	elseif (not tInfo["connected"] or tInfo["dead"]) then
-		VUHDO_getHealthBar(aButton, 1):SetValue(100);
+		tDeadHlBar = VUHDO_getHealthBar(aButton, 1);
+		tDeadHlBar["vuhdoOverlay"] = nil;
+		tDeadHlBar["vuhdoOnSmoothStep"] = nil;
+		VUHDO_setHealthBarValueInstant(tDeadHlBar, 100);
 		VUHDO_getHealthBar(aButton, 3):SetValue(100);
 		VUHDO_getHealthBar(aButton, 8):SetValue(100);
 		VUHDO_getIncHealBar(aButton):SetValue(0);
@@ -936,8 +1247,12 @@ function VUHDO_customizeBarSize(aButton)
 			tLayout = VUHDO_computeHealBarLayout(tInfo, tUnit,
 				VUHDO_getOwnIncHealOnUnit(tInfo["name"]), VUHDO_getOthersIncHealOnUnit(tInfo["name"]));
 			if (tLayout ~= nil) then
-				VUHDO_getHealthBar(aButton, 1):SetValue(tLayout["healthPct"]);
+				tDeadHlBar = VUHDO_getHealthBar(aButton, 1);
+				tDeadHlBar:SetValue(tLayout["healthPct"]);
 				_VUHDO_applyAbsorbBar(tLayout, { aButton });
+				if (tDeadHlBar["vuhdoOnSmoothStep"] ~= nil) then
+					tDeadHlBar["vuhdoOnSmoothStep"](tDeadHlBar);
+				end
 				return;
 			end
 		end
@@ -960,6 +1275,7 @@ end
 
 --
 local tAllButtons, tButton, tHealthBar, tQuota, tTargetQuota;
+local tRaidInfo;
 function VUHDO_healthBarBouquetCallback(aUnit, anIsActive, anIcon, aCurrValue, aCounter, aMaxValue, aColor, aBuffName,
 	aBouquetName, aLevel, aCurrValue2)
 	aMaxValue = aMaxValue or 0;
@@ -977,13 +1293,26 @@ function VUHDO_healthBarBouquetCallback(aUnit, anIsActive, anIcon, aCurrValue, a
 		tQuota = 0;
 	end
 
+	tRaidInfo = VUHDO_RAID[aUnit];
+
 	tAllButtons = VUHDO_getUnitButtons(aUnit);
 	if (tAllButtons ~= nil) then
 		for _, tButton in pairs(tAllButtons) do
 			if (VUHDO_INDICATOR_CONFIG["BOUQUETS"]["HEALTH_BAR_PANEL"][VUHDO_BUTTON_CACHE[tButton]] == "") then
 				tHealthBar = VUHDO_getHealthBar(tButton, 1);
 
-				if (tQuota > 0) then
+				if (tRaidInfo ~= nil and (not tRaidInfo["connected"] or tRaidInfo["dead"])) then
+					if (tQuota > 0 and aColor ~= nil) then
+						tHealthBar:SetStatusBarColor(aColor["R"], aColor["G"], aColor["B"], aColor["O"]);
+						if (aColor["useText"]) then
+							VUHDO_getBarText(tHealthBar):SetTextColor(aColor["TR"], aColor["TG"], aColor["TB"],
+								aColor["TO"]);
+							VUHDO_getLifeText(tHealthBar):SetTextColor(aColor["TR"], aColor["TG"], aColor["TB"],
+								aColor["TO"]);
+						end
+					end
+					VUHDO_setHealthBarValueInstant(tHealthBar, 100);
+				elseif (tQuota > 0) then
 					if (aColor ~= nil) then
 						tHealthBar:SetStatusBarColor(aColor["R"], aColor["G"], aColor["B"], aColor["O"]);
 						if (aColor["useText"]) then
@@ -1001,9 +1330,8 @@ function VUHDO_healthBarBouquetCallback(aUnit, anIsActive, anIcon, aCurrValue, a
 		end
 	end
 
-	if (VUHDO_CONFIG["SHOW_ABSORBS"] ~= false and VUHDO_RAID[aUnit] ~= nil) then
-		_VUHDO_updateIncHeal(aUnit);
-	end
+	-- Absorb/inc overlay is applied by VUHDO_updateHealthBarsFor via VUHDO_updateIncHeal
+	-- (modes 2/3/5/9/10/1). Calling _VUHDO_updateIncHeal here doubled layout+paint on UNIT_HEALTH.
 
 	if (VUHDO_RAID[aUnit] == nil) then
 		return;
@@ -1016,6 +1344,7 @@ function VUHDO_healthBarBouquetCallback(aUnit, anIsActive, anIcon, aCurrValue, a
 	if (tAllButtons == nil) then
 		return;
 	end
+	tRaidInfo = VUHDO_RAID[aUnit];
 	for _, tButton in pairs(tAllButtons) do
 		if (tTargetQuota == nil and aCurrValue2 ~= nil and aCurrValue2 ~= aCurrValue) then
 			if (aCurrValue2 == 0 and aMaxValue == 0) then
@@ -1032,7 +1361,9 @@ function VUHDO_healthBarBouquetCallback(aUnit, anIsActive, anIcon, aCurrValue, a
 		end
 		tTargetQuota = tQuota;
 		tHealthBar = VUHDO_getHealthBar(tButton, 1);
-		if (tQuota > 0) then
+		if (tRaidInfo ~= nil and (not tRaidInfo["connected"] or tRaidInfo["dead"])) then
+			VUHDO_setHealthBarValueInstant(tHealthBar, 100);
+		elseif (tQuota > 0) then
 			tHealthBar:SetValue(tQuota);
 		else
 			tHealthBar:SetValue(0);
@@ -1059,13 +1390,26 @@ function VUHDO_healthBarBouquetCallbackCustom(aUnit, anIsActive, anIcon, aCurrVa
 		tQuota = 0;
 	end
 
+	tRaidInfo = VUHDO_RAID[aUnit];
+
 	tAllButtons = VUHDO_getUnitButtons(aUnit);
 	if (tAllButtons ~= nil) then
 		for _, tButton in pairs(tAllButtons) do
 			if (VUHDO_INDICATOR_CONFIG["BOUQUETS"]["HEALTH_BAR_PANEL"][VUHDO_BUTTON_CACHE[tButton]] == aBouquetName) then
 				tHealthBar = VUHDO_getHealthBar(tButton, 1);
 
-				if (tQuota > 0) then
+				if (tRaidInfo ~= nil and (not tRaidInfo["connected"] or tRaidInfo["dead"])) then
+					if (tQuota > 0 and aColor ~= nil) then
+						tHealthBar:SetStatusBarColor(aColor["R"], aColor["G"], aColor["B"], aColor["O"]);
+						if (aColor["useText"]) then
+							VUHDO_getBarText(tHealthBar):SetTextColor(aColor["TR"], aColor["TG"], aColor["TB"],
+								aColor["TO"]);
+							VUHDO_getLifeText(tHealthBar):SetTextColor(aColor["TR"], aColor["TG"], aColor["TB"],
+								aColor["TO"]);
+						end
+					end
+					VUHDO_setHealthBarValueInstant(tHealthBar, 100);
+				elseif (tQuota > 0) then
 					if (aColor ~= nil) then
 						tHealthBar:SetStatusBarColor(aColor["R"], aColor["G"], aColor["B"], aColor["O"]);
 						if (aColor["useText"]) then
@@ -1083,9 +1427,7 @@ function VUHDO_healthBarBouquetCallbackCustom(aUnit, anIsActive, anIcon, aCurrVa
 		end
 	end
 
-	if (VUHDO_CONFIG["SHOW_ABSORBS"] ~= false and VUHDO_RAID[aUnit] ~= nil) then
-		_VUHDO_updateIncHeal(aUnit);
-	end
+	-- Absorb/inc overlay: see VUHDO_healthBarBouquetCallback — deferred to updateHealthBarsFor.
 end
 
 --
@@ -1272,6 +1614,13 @@ function VUHDO_updateHealthBarsFor(aUnit, anUpdateMode)
 	elseif (3 == anUpdateMode) then -- VUHDO_UPDATE_HEALTH_MAX
 		for _, tButton in pairs(tAllButtons) do
 			VUHDO_customizeText(tButton, 2, true); -- VUHDO_UPDATE_HEALTH
+		end
+
+	elseif (9 == anUpdateMode) then -- VUHDO_UPDATE_INC (absorbs / incoming)
+		if (sIsOverhealText or VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
+			for _, tButton in pairs(tAllButtons) do
+				VUHDO_customizeText(tButton, 2, true); -- VUHDO_UPDATE_HEALTH
+			end
 		end
 
 	elseif (10 == anUpdateMode) then -- VUHDO_UPDATE_ALIVE

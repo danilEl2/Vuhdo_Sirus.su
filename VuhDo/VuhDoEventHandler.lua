@@ -36,6 +36,7 @@ local VUHDO_updateBouquetsForEvent;
 local VUHDO_getUnitZoneName;
 local VUHDO_updateClusterHighlights;
 local VUHDO_refreshAbsorbOnUnit;
+local VUHDO_peacemakerGroupHeal;
 
 local GetTime = GetTime;
 local CheckInteractDistance = CheckInteractDistance;
@@ -86,6 +87,7 @@ local function VUHDO_eventHandlerInitBurst()
 	VUHDO_getUnitZoneName = VUHDO_GLOBAL["VUHDO_getUnitZoneName"];
 	VUHDO_updateClusterHighlights = VUHDO_GLOBAL["VUHDO_updateClusterHighlights"];
 	VUHDO_refreshAbsorbOnUnit = VUHDO_GLOBAL["VUHDO_refreshAbsorbOnUnit"];
+	VUHDO_peacemakerGroupHeal = VUHDO_GLOBAL["VUHDO_peacemakerGroupHeal"];
 
 	sRangeSpell = VUHDO_CONFIG["RANGE_SPELL"] or "*foo*";
 	sIsHealerMode = not VUHDO_CONFIG["THREAT"]["IS_TANK_MODE"];
@@ -414,20 +416,30 @@ function VUHDO_OnEvent(anInstance, anEvent, anArg1, anArg2, anArg3, anArg4, _, a
 	elseif ("UNIT_AURA" == anEvent) then
 		if ((VUHDO_RAID or tEmptyRaid)[anArg1] ~= nil) then
 			VUHDO_updateHealth(anArg1, 4); -- VUHDO_UPDATE_DEBUFF
-			if (VUHDO_CONFIG["SHOW_ABSORBS"] ~= false and not VUHDO_HAS_ABSORB_EVENT) then
+			if (VUHDO_CONFIG and VUHDO_CONFIG["SHOW_ABSORBS"] ~= false and not VUHDO_HAS_ABSORB_EVENT) then
 				VUHDO_refreshAbsorbOnUnit(anArg1);
 			end
 		end
 	elseif ("UNIT_ABSORB_AMOUNT_CHANGED" == anEvent) then
-		if (VUHDO_CONFIG["SHOW_ABSORBS"] ~= false and (VUHDO_RAID or tEmptyRaid)[anArg1] ~= nil) then
-			VUHDO_refreshAbsorbOnUnit(anArg1);
+		-- First delivery proves the server emits the event; until then UNIT_AURA soft-refresh stays on.
+		VUHDO_HAS_ABSORB_EVENT = true;
+		-- CONFIG may still be nil on brand-new chars before VUHDO_init (event registered in OnLoad).
+		if (VUHDO_CONFIG and VUHDO_CONFIG["SHOW_ABSORBS"] ~= false and (VUHDO_RAID or tEmptyRaid)[anArg1] ~= nil) then
+			-- Auth change: paint mode-9 immediately (issue #5); skip ≤50 ms coalesce lag.
+			if (VUHDO_refreshAbsorbOnUnit(anArg1, true) and VUHDO_updateHealthBarsFor ~= nil) then
+				if (VUHDO_clearAbsorbDirtyUnit ~= nil) then
+					VUHDO_clearAbsorbDirtyUnit(anArg1);
+				end
+				VUHDO_updateHealthBarsFor(anArg1, 9); -- VUHDO_UPDATE_INC
+			end
 		end
 	elseif ("UNIT_HEALTH" == anEvent) then
 		if ((VUHDO_RAID or tEmptyRaid)[anArg1] ~= nil) then
-			VUHDO_updateHealth(anArg1, 2); -- VUHDO_UPDATE_HEALTH
-			if (VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
+			-- Soft-refresh before health paint so abs layout sees updated cache (#5).
+			if (VUHDO_CONFIG and VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
 				VUHDO_refreshAbsorbOnUnit(anArg1);
 			end
+			VUHDO_updateHealth(anArg1, 2); -- VUHDO_UPDATE_HEALTH
 		end
 	elseif ("UNIT_MANA" == anEvent or "UNIT_ENERGY" == anEvent or "UNIT_RAGE" == anEvent or "UNIT_RUNIC_POWER" ==
 		anEvent) then
@@ -455,6 +467,10 @@ function VUHDO_OnEvent(anInstance, anEvent, anArg1, anArg2, anArg3, anArg4, _, a
 
 	elseif ("UNIT_MAXHEALTH" == anEvent) then
 		if ((VUHDO_RAID or tEmptyRaid)[anArg1] ~= nil) then
+			-- Soft refresh before max-HP paint (same order as UNIT_HEALTH / #5).
+			if (VUHDO_CONFIG and VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
+				VUHDO_refreshAbsorbOnUnit(anArg1);
+			end
 			VUHDO_updateHealth(anArg1, VUHDO_UPDATE_HEALTH_MAX);
 		end
 
@@ -965,6 +981,7 @@ local function VUHDO_updateAllRange()
 		if (sIsRangeKnown) then
 			tIsInRange = tInfo["connected"] and
 							 (1 == IsSpellInRange(sRangeSpell, tUnit) or
+								 (VUHDO_peacemakerGroupHeal ~= nil and VUHDO_peacemakerGroupHeal(tUnit)) or
 								 ((tInfo["dead"] or tInfo["charmed"]) and tInfo["baseRange"]) or "player" == tUnit or
 								 ((tUnit == "focus" or tUnit == "target") and CheckInteractDistance(tUnit, 1)));
 		else
@@ -1115,6 +1132,24 @@ function VUHDO_OnUpdate(anInstance, aTimeDelta)
 	else
 		aTimeDelta = aTimeDelta + tTimeDelta;
 		tTimeDelta = 0;
+	end
+
+	-- Absorbs: coalesce dirty redraws + poll BEFORE EVENT_COUNT / CONFIG_SHOW_RAID
+	-- gates so fallback still runs in combat and under event pressure (Muse P1).
+	if (VUHDO_flushAbsorbDirty ~= nil) then
+		VUHDO_flushAbsorbDirty();
+	end
+	if (VUHDO_TIMERS["UPDATE_ABSORBS"] > 0) then
+		VUHDO_TIMERS["UPDATE_ABSORBS"] = VUHDO_TIMERS["UPDATE_ABSORBS"] - aTimeDelta;
+		if (VUHDO_TIMERS["UPDATE_ABSORBS"] <= 0) then
+			VUHDO_refreshAllAbsorbs();
+			VUHDO_TIMERS["UPDATE_ABSORBS"] = VUHDO_getAbsorbPollIntervalMs() * 0.001;
+		end
+	end
+
+	-- Max-HP fill hold expiry without a follow-up UNIT_HEALTH (#14).
+	if (VUHDO_reconcileMaxHpFillPending ~= nil) then
+		VUHDO_reconcileMaxHpFillPending();
 	end
 
 	if (VUHDO_EVENT_COUNT > 0) then
@@ -1382,14 +1417,7 @@ function VUHDO_OnUpdate(anInstance, aTimeDelta)
 		end
 	end
 
-	-- refresh absorbs?
-	if (VUHDO_TIMERS["UPDATE_ABSORBS"] > 0) then
-		VUHDO_TIMERS["UPDATE_ABSORBS"] = VUHDO_TIMERS["UPDATE_ABSORBS"] - aTimeDelta;
-		if (VUHDO_TIMERS["UPDATE_ABSORBS"] <= 0) then
-			VUHDO_refreshAllAbsorbs();
-			VUHDO_TIMERS["UPDATE_ABSORBS"] = VUHDO_getAbsorbPollIntervalMs() * 0.001;
-		end
-	end
+	-- UPDATE_ABSORBS is handled before EVENT_COUNT / CONFIG_SHOW_RAID gates above.
 
 	-- Refresh Inspect, set new unit if no server request pending
 	if (VUHDO_TIMERS["REFRESH_INSPECT"] > 0 and VUHDO_NEXT_INSPECT_UNIT == nil and not InCombatLockdown()) then
