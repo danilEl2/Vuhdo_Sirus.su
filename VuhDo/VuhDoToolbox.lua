@@ -177,7 +177,10 @@ end
 -- Print a standard chat frame
 function VUHDO_Msg(aMessage, aRed, aGreen, aBlue)
 	aMessage = VUHDO_argumentToText(aMessage);
-	VUHDO_MsgC("|cffffe566{VuhDo}|r " .. aMessage, aRed, aGreen, aBlue)
+	VUHDO_MsgC("|cffffe566{VuhDo}|r " .. aMessage, aRed, aGreen, aBlue);
+	if (VUHDO_debugLog ~= nil) then
+		VUHDO_debugLog("msg", aMessage);
+	end
 end
 
 --

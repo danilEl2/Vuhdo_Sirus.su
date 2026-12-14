@@ -412,6 +412,18 @@ function VUHDO_setAbsorbEnabled()
 		return;
 	end
 
+	if (VUHDO_debugLog ~= nil and VUHDO_debugLogIsEnabled ~= nil and VUHDO_debugLogIsEnabled()) then
+		local tShowAbs = "0";
+		local tNativeAbs = "0";
+		if (VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
+			tShowAbs = "1";
+		end
+		if (VUHDO_isAbsorbsNative ~= nil and VUHDO_isAbsorbsNative()) then
+			tNativeAbs = "1";
+		end
+		VUHDO_debugLog("absorb", "show=" .. tShowAbs .. " native=" .. tNativeAbs);
+	end
+
 	if (LibAbsorb == nil or VUHDO_isAbsorbsNative()) then
 		if (VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
 			VUHDO_setAbsorbRefreshTimer(true);

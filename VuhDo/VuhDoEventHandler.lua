@@ -171,6 +171,7 @@ function VUHDO_OnLoad(anInstance)
 	anInstance:RegisterEvent("UNIT_TARGET");
 
 	anInstance:RegisterEvent("PLAYER_REGEN_ENABLED");
+	anInstance:RegisterEvent("PLAYER_REGEN_DISABLED");
 	anInstance:RegisterEvent("RAID_ROSTER_UPDATE");
 	anInstance:RegisterEvent("PARTY_MEMBERS_CHANGED");
 	anInstance:RegisterEvent("UNIT_PET");
@@ -350,6 +351,10 @@ local function VUHDO_init()
 		return;
 	end
 
+	if (VUHDO_debugLogRestore ~= nil) then
+		VUHDO_debugLogRestore();
+	end
+
 	if (VUHDO_RAID == nil) then
 		VUHDO_RAID = {};
 	end
@@ -400,6 +405,28 @@ local function VUHDO_init()
 	end
 
 	VUHDO_timeReloadUI(3);
+
+	if (VUHDO_debugLog ~= nil and VUHDO_debugLogIsEnabled ~= nil and VUHDO_debugLogIsEnabled()) then
+		local tProfile = "?";
+		local tShow = "0";
+		local tNative = "0";
+		if (VUHDO_CONFIG ~= nil) then
+			if (VUHDO_CONFIG["CURRENT_PROFILE"] ~= nil and VUHDO_CONFIG["CURRENT_PROFILE"] ~= "") then
+				tProfile = VUHDO_CONFIG["CURRENT_PROFILE"];
+			end
+			if (VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
+				tShow = "1";
+			end
+		end
+		if (VUHDO_IS_NATIVE_ABSORBS) then
+			tNative = "1";
+		end
+		VUHDO_debugLog("init", "v" .. (VUHDO_VERSION or "?")
+			.. " class=" .. (VUHDO_PLAYER_CLASS or "?")
+			.. " nativeAbsorbs=" .. tNative
+			.. " showAbsorbs=" .. tShow
+			.. " profile=" .. tProfile);
+	end
 end
 
 -- VUHDO_EVENT_TIMES = { };
@@ -531,7 +558,14 @@ function VUHDO_OnEvent(anInstance, anEvent, anArg1, anArg2, anArg3, anArg4, _, a
 		VUHDO_normalRaidReload();
 	elseif ("RAID_TARGET_UPDATE" == anEvent) then
 		VUHDO_TIMERS["CUSTOMIZE"] = 0.1;
+	elseif ("PLAYER_REGEN_DISABLED" == anEvent) then
+		if (VUHDO_debugLog ~= nil) then
+			VUHDO_debugLog("combat", "enter");
+		end
 	elseif ("PLAYER_REGEN_ENABLED" == anEvent) then
+		if (VUHDO_debugLog ~= nil) then
+			VUHDO_debugLog("combat", "leave");
+		end
 		if (VUHDO_BLIZZ_FRAMES_PENDING) then
 			VUHDO_initBlizzFrames();
 		end
@@ -649,6 +683,10 @@ end
 function VUHDO_slashCmd(aCommand)
 	local tParsedTexts = VUHDO_textParse(aCommand);
 	local tCommandWord = strlower(tParsedTexts[1]);
+
+	if (VUHDO_debugLog ~= nil and aCommand ~= nil and aCommand ~= "") then
+		VUHDO_debugLog("cmd", aCommand);
+	end
 
 	if (strfind(tCommandWord, "opt")) then
 		if (VuhDoNewOptionsTabbedFrame ~= nil) then
@@ -800,6 +838,10 @@ function VUHDO_slashCmd(aCommand)
 		--			VUHDO_refreshUI();
 		--		end
 		--		VUHDO_seeProfiler();
+	elseif (tCommandWord == "log") then
+		if (VUHDO_debugLogSlash ~= nil) then
+			VUHDO_debugLogSlash(tParsedTexts[2], tParsedTexts[3]);
+		end
 	elseif (aCommand == "?" or strfind(tCommandWord, "help") or aCommand == "") then
 		local tLines = VUHDO_splitString(VUHDO_I18N_COMMAND_LIST, "");
 		local tCurLine;

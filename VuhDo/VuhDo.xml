@@ -23,6 +23,7 @@
 	<Script file="VuhDoConst.lua" />
 	<Script file="VuhDoGuiConst.lua" />
 	<Script file="VuhDoToolbox.lua" />
+	<Script file="VuhDoDebugLog.lua" />
 	<Script file="VuhDoBuffConst.lua" />
 	<Script file="VuhDoDebuffConst.lua" />
 	<Script file="VuhDoDefaultsBouquets.lua" />

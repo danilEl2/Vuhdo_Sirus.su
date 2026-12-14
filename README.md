@@ -37,7 +37,7 @@
 
 ## Установка
 
-1. Скачайте архив из [Releases](https://github.com/danilEl2/Vuhdo_Sirus.su/releases) (тег **`v2.23.11`** или новее).
+1. Скачайте архив из [Releases](https://github.com/danilEl2/Vuhdo_Sirus.su/releases) (стабильный тег **`v2.23.11`**; pre-release **`v2.23.12`**).
 2. Распакуйте папки `VuhDo` и `VuhDoOptions` в `World of Warcraft\Interface\AddOns\`.
 3. Если установлен другой VuhDo — удалите или переименуйте его папки.
 4. Перезагрузите интерфейс: `/reload`.
@@ -71,6 +71,12 @@
 <img width="165" height="125" alt="Abs-бар при неполном HP" src="https://github.com/user-attachments/assets/e972f3aa-083a-41c8-bd3a-9ff9c9762d45" />
 
 ## История изменений
+
+### v2.23.12 (pre-release)
+
+- Добавлено: запись лога работы аддона. `/vd log` включает и выключает запись (состояние сохраняется между сессиями). Дополнительно: `/vd log on`, `off`, `clear`, `print [N]`, `status`
+- В лог попадают сообщения аддона, старт, слэш-команды, вход и выход из боя, переключение поглощений и ошибки Lua. Покадровые события здоровья, аур и опрос щитов не пишутся
+- Строки хранятся в SavedVariables `VUHDO_DEBUG_LOG` (до 400) и попадают в `WTF\Account\...\SavedVariables\VuhDo.lua` при `/reload` или выходе. `/vd log print` показывает их сразу
 
 ### v2.23.11 (stable)
 
