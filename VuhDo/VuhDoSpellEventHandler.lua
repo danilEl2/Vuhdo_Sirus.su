@@ -60,13 +60,33 @@ end
 local VUHDO_LAST_TALENT_GROUP = nil;
 local VUHDO_IS_ACTIVATING_SPECC = false;
 
--- local
+-- Talent signature debounce for Sirus C_Talent / PLAYER_TALENT_UPDATE_EX (#31).
+local VUHDO_TALENT_SIGN = nil;
+
+local function VUHDO_getActiveTalentGroupSafe()
+	local tCTalent = _G["C_Talent"];
+	if (type(tCTalent) == "table" and type(tCTalent.GetActiveTalentGroup) == "function") then
+		return tCTalent.GetActiveTalentGroup() or GetActiveTalentGroup();
+	end
+	return GetActiveTalentGroup();
+end
+
+local function VUHDO_getTalentSignature()
+	local tCTalent = _G["C_Talent"];
+	local tGroup = VUHDO_getActiveTalentGroupSafe() or 1;
+	if (type(tCTalent) == "table" and type(tCTalent.GetTalentGroupPointSpent) == "function") then
+		local t1, t2, t3 = tCTalent.GetTalentGroupPointSpent(tGroup);
+		return tostring(tGroup) .. ":" .. tostring(t1 or 0) .. ":" .. tostring(t2 or 0) .. ":" .. tostring(t3 or 0);
+	end
+	return tostring(tGroup);
+end
+
+--
 function VUHDO_activateSpecc(aSpeccNum)
 	local tSpecKey;
 	local tLayoutName;
 	local tHasLayout;
 	local tProfileName;
-	local tCurrentGroup;
 
 	if (VUHDO_IS_ACTIVATING_SPECC) then
 		return;
@@ -89,22 +109,28 @@ function VUHDO_activateSpecc(aSpeccNum)
 		VUHDO_loadProfile(tProfileName, tHasLayout);
 	end
 
-	tCurrentGroup = GetActiveTalentGroup();
-	if (tCurrentGroup == aSpeccNum) then
-		VUHDO_LAST_TALENT_GROUP = aSpeccNum;
-	end
+	-- Keep LAST + signature in sync so duplicate UPDATE_EX does not rebuild (#31).
+	VUHDO_LAST_TALENT_GROUP = aSpeccNum;
+	VUHDO_TALENT_SIGN = VUHDO_getTalentSignature();
 
 	VUHDO_IS_ACTIVATING_SPECC = false;
 end
 
 --
 function VUHDO_initTalentGroupTracking()
-	VUHDO_LAST_TALENT_GROUP = GetActiveTalentGroup();
+	VUHDO_LAST_TALENT_GROUP = VUHDO_getActiveTalentGroupSafe();
+	VUHDO_TALENT_SIGN = VUHDO_getTalentSignature();
 end
 
 --
 function VUHDO_playerTalentUpdate()
-	local tGroup = GetActiveTalentGroup();
+	local tSign = VUHDO_getTalentSignature();
+	if (tSign == VUHDO_TALENT_SIGN) then
+		return;
+	end
+	VUHDO_TALENT_SIGN = tSign;
+
+	local tGroup = VUHDO_getActiveTalentGroupSafe();
 	if (tGroup ~= nil and tGroup ~= VUHDO_LAST_TALENT_GROUP) then
 		VUHDO_activateSpecc(tGroup);
 	end

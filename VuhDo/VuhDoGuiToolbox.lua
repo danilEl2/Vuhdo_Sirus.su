@@ -117,12 +117,16 @@ end
 
 --
 function VUHDO_getClassColor(anInfo)
-	return VUHDO_USER_CLASS_COLORS[anInfo["classId"]];
+	-- Nil-safe for Sirus classes (e.g. Demon Hunter) / unknown race tokens (#33).
+	if (anInfo == nil) then
+		return VUHDO_USER_CLASS_COLORS[VUHDO_ID_PETS];
+	end
+	return VUHDO_USER_CLASS_COLORS[anInfo["classId"]] or VUHDO_USER_CLASS_COLORS[VUHDO_ID_PETS];
 end
 
 --
 function VUHDO_getClassColorByModelId(aModelId)
-	return VUHDO_USER_CLASS_COLORS[aModelId];
+	return VUHDO_USER_CLASS_COLORS[aModelId] or VUHDO_USER_CLASS_COLORS[VUHDO_ID_PETS];
 end
 
 --
@@ -198,26 +202,64 @@ function VUHDO_getFont(aFont)
 	return GameFontNormal:GetFont();
 end
 
+-- Safe Blizzard-frame hide (#30 / HealBot parity): reparent under a hidden
+-- frame instead of UnregisterAllEvents. Sirus party/player/target frames can
+-- break when stripped of events; ShowPartyFrame may also be missing.
+local sBlizzHideParent = CreateFrame("Frame");
+sBlizzHideParent:Hide();
+local sBlizzOrigParents = {};
+local sShowPartyFrameHooked = false;
+VUHDO_BLIZZ_FRAMES_PENDING = false;
+
+local function VUHDO_captureBlizzParent(aFrame)
+	if (aFrame ~= nil and sBlizzOrigParents[aFrame] == nil) then
+		sBlizzOrigParents[aFrame] = aFrame:GetParent();
+	end
+end
+
+local function VUHDO_safeHideBlizzFrame(aFrame)
+	if (aFrame == nil) then
+		return;
+	end
+	VUHDO_captureBlizzParent(aFrame);
+	aFrame:SetParent(sBlizzHideParent);
+	aFrame:Hide();
+end
+
+local function VUHDO_safeShowBlizzFrame(aFrame, anDoShow)
+	if (aFrame == nil) then
+		return;
+	end
+	local tParent = sBlizzOrigParents[aFrame];
+	if (tParent ~= nil) then
+		aFrame:SetParent(tParent);
+	end
+	if (anDoShow ~= false) then
+		aFrame:Show();
+	end
+end
+
 --
 local function VUHDO_hidePartyFrame()
 	local tCnt;
 	HIDE_PARTY_INTERFACE = "1";
 
-	hooksecurefunc("ShowPartyFrame", function()
-		if (not InCombatLockdown()) then
-			for tCnt = 1, 4 do
-				VUHDO_GLOBAL["PartyMemberFrame" .. tCnt]:Hide();
+	if ((not sShowPartyFrameHooked) and type(ShowPartyFrame) == "function") then
+		sShowPartyFrameHooked = true;
+		hooksecurefunc("ShowPartyFrame", function()
+			if (VUHDO_CONFIG == nil or not VUHDO_CONFIG["BLIZZ_UI_HIDE_PARTY"]) then
+				return;
 			end
-		end
-	end);
+			if (not InCombatLockdown()) then
+				for tCnt = 1, 4 do
+					VUHDO_safeHideBlizzFrame(VUHDO_GLOBAL["PartyMemberFrame" .. tCnt]);
+				end
+			end
+		end);
+	end
 
-	local tPartyFrame;
 	for tCnt = 1, 4 do
-		tPartyFrame = VUHDO_GLOBAL["PartyMemberFrame" .. tCnt];
-		tPartyFrame:Hide();
-		tPartyFrame:UnregisterAllEvents();
-		VUHDO_GLOBAL["PartyMemberFrame" .. tCnt .. "HealthBar"]:UnregisterAllEvents();
-		VUHDO_GLOBAL["PartyMemberFrame" .. tCnt .. "ManaBar"]:UnregisterAllEvents();
+		VUHDO_safeHideBlizzFrame(VUHDO_GLOBAL["PartyMemberFrame" .. tCnt]);
 	end
 end
 
@@ -226,92 +268,60 @@ local function VUHDO_showPartyFrame()
 	local tCnt;
 	HIDE_PARTY_INTERFACE = "0";
 
-	hooksecurefunc("ShowPartyFrame", function()
-		if (not InCombatLockdown()) then
-			for tCnt = 1, 4 do
-				VUHDO_GLOBAL["PartyMemberFrame" .. tCnt]:Show();
-			end
-		end
-	end);
-
-	local tPartyFrame;
 	for tCnt = 1, 4 do
-		tPartyFrame = VUHDO_GLOBAL["PartyMemberFrame" .. tCnt];
-		if GetPartyMember(tCnt) then
-			tPartyFrame:Show();
-		end
-
-		tPartyFrame:RegisterAllEvents();
-		VUHDO_GLOBAL["PartyMemberFrame" .. tCnt .. "HealthBar"]:RegisterAllEvents();
-		VUHDO_GLOBAL["PartyMemberFrame" .. tCnt .. "ManaBar"]:RegisterAllEvents();
+		local tPartyFrame = VUHDO_GLOBAL["PartyMemberFrame" .. tCnt];
+		VUHDO_safeShowBlizzFrame(tPartyFrame, GetPartyMember(tCnt) ~= nil);
 	end
 end
 
 --
 local function VUHDO_hidePlayerFrame()
-	PlayerFrame:UnregisterAllEvents();
-	PlayerFrameHealthBar:UnregisterAllEvents();
-	PlayerFrameManaBar:UnregisterAllEvents();
-	PlayerFrame:Hide();
+	VUHDO_safeHideBlizzFrame(PlayerFrame);
 end
 
 --
 local function VUHDO_showPlayerFrame()
-	PlayerFrame:RegisterAllEvents();
-	PlayerFrameHealthBar:RegisterAllEvents();
-	PlayerFrameManaBar:RegisterAllEvents();
-	PlayerFrame:Show();
+	VUHDO_safeShowBlizzFrame(PlayerFrame, true);
 end
 
 --
 local function VUHDO_hidePetFrame()
-	PetFrame:UnregisterAllEvents();
-	PetFrame:Hide();
+	VUHDO_safeHideBlizzFrame(PetFrame);
 end
 
 --
 local function VUHDO_showPetFrame()
-	PetFrame:RegisterAllEvents();
-	PetFrame:Show();
+	VUHDO_safeShowBlizzFrame(PetFrame, true);
 end
 
 --
 local function VUHDO_hideFocusFrame()
-	FocusFrame:UnregisterAllEvents();
-	FocusFrame:Hide();
+	VUHDO_safeHideBlizzFrame(FocusFrame);
 end
 
 --
 local function VUHDO_showFocusFrame()
-	FocusFrame:RegisterAllEvents();
-	TargetFrame_OnLoad(FocusFrame, "focus", FocusFrameDropDown_Initialize);
+	VUHDO_safeShowBlizzFrame(FocusFrame, true);
 end
 
 --
 local function VUHDO_hideTargetFrame()
-	TargetFrame:UnregisterAllEvents();
-	TargetFrameHealthBar:UnregisterAllEvents();
-	TargetFrameManaBar:UnregisterAllEvents();
-	TargetFrame:Hide();
-
-	TargetFrameToT:UnregisterAllEvents();
-	TargetFrameToT:Hide();
-
-	FocusFrameToT:UnregisterAllEvents();
-	FocusFrameToT:Hide();
-
-	ComboFrame:ClearAllPoints();
+	VUHDO_safeHideBlizzFrame(TargetFrame);
+	VUHDO_safeHideBlizzFrame(TargetFrameToT);
+	VUHDO_safeHideBlizzFrame(FocusFrameToT);
+	if (ComboFrame ~= nil) then
+		ComboFrame:ClearAllPoints();
+	end
 end
 
 --
 local function VUHDO_showTargetFrame()
-	TargetFrame:RegisterAllEvents();
-	TargetFrameHealthBar:RegisterAllEvents();
-	TargetFrameManaBar:RegisterAllEvents();
-
-	TargetFrameToT:RegisterAllEvents();
-	FocusFrameToT:RegisterAllEvents();
-	ComboFrame:SetPoint("TOPRIGHT", "TargetFrame", "TOPRIGHT", -44, -9);
+	VUHDO_safeShowBlizzFrame(TargetFrame, true);
+	VUHDO_safeShowBlizzFrame(TargetFrameToT, true);
+	VUHDO_safeShowBlizzFrame(FocusFrameToT, true);
+	if (ComboFrame ~= nil) then
+		ComboFrame:SetPoint("TOPRIGHT", "TargetFrame", "TOPRIGHT", -44, -9);
+	end
 end
 
 --
@@ -366,6 +376,12 @@ end
 
 --
 function VUHDO_initBlizzFrames()
+	if (InCombatLockdown()) then
+		VUHDO_BLIZZ_FRAMES_PENDING = true;
+		return;
+	end
+	VUHDO_BLIZZ_FRAMES_PENDING = false;
+
 	if (VUHDO_CONFIG["BLIZZ_UI_HIDE_PARTY"]) then
 		VUHDO_hideBlizzParty();
 	else
@@ -400,6 +416,7 @@ end
 --
 function VUHDO_initHideBlizzFrames()
 	if (InCombatLockdown()) then
+		VUHDO_BLIZZ_FRAMES_PENDING = true;
 		return;
 	end
 

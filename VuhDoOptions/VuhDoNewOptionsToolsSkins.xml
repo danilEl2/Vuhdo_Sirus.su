@@ -520,6 +520,81 @@
         </Frames>
       </Frame>
 
+      <Frame name="$parentSirusPresetsPanel" inherits="VuhDoPanelTemplate">
+        <Size>
+          <AbsDimension x="230" y="110" />
+        </Size>
+        <Anchors>
+          <Anchor point="TOPLEFT">
+            <Offset>
+              <AbsDimension x="20" y="-395" />
+            </Offset>
+          </Anchor>
+        </Anchors>
+        <Frames>
+          <Frame name="$parentTitleLabel" inherits="VuhDoLabelFrameTemplate">
+            <Size>
+              <AbsDimension x="180" y="18" />
+            </Size>
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="12" y="-7" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+            <Layers>
+              <Layer>
+                <FontString name="$parentLabel" text="VUHDO_I18N_SIRUS_PRESETS" inherits="VuDoDefaultTitleFontTemplate">
+                </FontString>
+              </Layer>
+            </Layers>
+          </Frame>
+
+          <Button name="$parentInstallButton" text="VUHDO_I18N_SIRUS_PRESET_INSTALL" inherits="VuhDoButtonTemplate">
+            <Size>
+              <AbsDimension x="170" y="28" />
+            </Size>
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="13" y="-32" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+            <Scripts>
+              <OnLoad>
+                VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_520);
+              </OnLoad>
+              <OnClick>
+                VUHDO_skinsSirusPresetInstallClicked();
+              </OnClick>
+            </Scripts>
+          </Button>
+
+          <Button name="$parentApplyButton" text="VUHDO_I18N_SIRUS_PRESET_APPLY" inherits="VuhDoButtonTemplate">
+            <Size>
+              <AbsDimension x="170" y="28" />
+            </Size>
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="13" y="-68" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+            <Scripts>
+              <OnLoad>
+                VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_521);
+              </OnLoad>
+              <OnClick>
+                VUHDO_skinsSirusPresetApplyClicked();
+              </OnClick>
+            </Scripts>
+          </Button>
+        </Frames>
+      </Frame>
+
       <Frame name="$parentExportCuDePanel" inherits="VuhDoPanelTemplate">
         <Size>
           <AbsDimension x="255" y="163" />

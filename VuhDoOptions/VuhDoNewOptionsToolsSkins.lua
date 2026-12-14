@@ -303,6 +303,22 @@ end
 
 
 --
+function VUHDO_skinsSirusPresetInstallClicked()
+	local tAdded, tUpdated = VUHDO_seedSirusPresets(true);
+	VUHDO_Msg(string.format(VUHDO_I18N_SIRUS_PRESET_SEEDED or "Sirus presets: +%d new, %d updated.", tAdded, tUpdated));
+	VUHDO_updateProfileSelectCombo();
+end
+
+
+
+--
+function VUHDO_skinsSirusPresetApplyClicked()
+	VUHDO_applySirusPresetForClass(VUHDO_PLAYER_CLASS);
+end
+
+
+
+--
 function VUHDO_profilesReplaceCudeClicked(_, anIsReplace)
 	VUHDO_EXPORT_CUDE_IS_REPLACE = anIsReplace;
 

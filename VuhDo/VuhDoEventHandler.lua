@@ -36,6 +36,7 @@ local VUHDO_updateBouquetsForEvent;
 local VUHDO_getUnitZoneName;
 local VUHDO_updateClusterHighlights;
 local VUHDO_refreshAbsorbOnUnit;
+local VUHDO_refreshHealAbsorbOnUnit;
 local VUHDO_peacemakerGroupHeal;
 
 local GetTime = GetTime;
@@ -87,6 +88,7 @@ local function VUHDO_eventHandlerInitBurst()
 	VUHDO_getUnitZoneName = VUHDO_GLOBAL["VUHDO_getUnitZoneName"];
 	VUHDO_updateClusterHighlights = VUHDO_GLOBAL["VUHDO_updateClusterHighlights"];
 	VUHDO_refreshAbsorbOnUnit = VUHDO_GLOBAL["VUHDO_refreshAbsorbOnUnit"];
+	VUHDO_refreshHealAbsorbOnUnit = VUHDO_GLOBAL["VUHDO_refreshHealAbsorbOnUnit"];
 	VUHDO_peacemakerGroupHeal = VUHDO_GLOBAL["VUHDO_peacemakerGroupHeal"];
 
 	sRangeSpell = VUHDO_CONFIG["RANGE_SPELL"] or "*foo*";
@@ -210,11 +212,18 @@ function VUHDO_OnLoad(anInstance)
 	anInstance:RegisterEvent("CVAR_UPDATE");
 	anInstance:RegisterEvent("INSPECT_TALENT_READY");
 	anInstance:RegisterEvent("PLAYER_TALENT_UPDATE");
+	-- Sirus may emit PLAYER_TALENT_UPDATE_EX; ignore failure on vanilla 30300 (#31).
+	pcall(function()
+		anInstance:RegisterEvent("PLAYER_TALENT_UPDATE_EX");
+	end);
 
 	anInstance:RegisterEvent("MODIFIER_STATE_CHANGED");
 
 	if (VUHDO_IS_NATIVE_ABSORBS) then
 		VUHDO_registerAbsorbEvents(anInstance);
+	end
+	if (VUHDO_registerHealAbsorbEvents ~= nil) then
+		VUHDO_registerHealAbsorbEvents(anInstance);
 	end
 
 	SLASH_VUHDO1 = "/vuhdo";
@@ -416,21 +425,34 @@ function VUHDO_OnEvent(anInstance, anEvent, anArg1, anArg2, anArg3, anArg4, _, a
 	elseif ("UNIT_AURA" == anEvent) then
 		if ((VUHDO_RAID or tEmptyRaid)[anArg1] ~= nil) then
 			VUHDO_updateHealth(anArg1, 4); -- VUHDO_UPDATE_DEBUFF
-			if (VUHDO_CONFIG and VUHDO_CONFIG["SHOW_ABSORBS"] ~= false and not VUHDO_HAS_ABSORB_EVENT) then
+			-- Soft-refresh even after UNIT_ABSORB_AMOUNT_CHANGED is observed:
+			-- Sirus may omit that event for non-DC shields (#25). Cheap, and
+			-- zeros stay behind the soft-zero streak. Cache change → dirty coalesce.
+			if (VUHDO_CONFIG and VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
 				VUHDO_refreshAbsorbOnUnit(anArg1);
+			end
+			if (VUHDO_refreshHealAbsorbOnUnit ~= nil) then
+				VUHDO_refreshHealAbsorbOnUnit(anArg1);
 			end
 		end
 	elseif ("UNIT_ABSORB_AMOUNT_CHANGED" == anEvent) then
-		-- First delivery proves the server emits the event; until then UNIT_AURA soft-refresh stays on.
+		-- First delivery proves the server emits the event.
 		VUHDO_HAS_ABSORB_EVENT = true;
 		-- CONFIG may still be nil on brand-new chars before VUHDO_init (event registered in OnLoad).
 		if (VUHDO_CONFIG and VUHDO_CONFIG["SHOW_ABSORBS"] ~= false and (VUHDO_RAID or tEmptyRaid)[anArg1] ~= nil) then
-			-- Auth change: paint mode-9 immediately (issue #5); skip ≤50 ms coalesce lag.
-			if (VUHDO_refreshAbsorbOnUnit(anArg1, true) and VUHDO_updateHealthBarsFor ~= nil) then
+			-- Auth event: always paint mode-9 (#5, #24/#25 P2-C). Unchanged
+			-- cache still needs a layout pass (max-HP hold / already filled).
+			-- If live API still lags the event, one delayed soft re-read (~80 ms).
+			-- That re-read is not authoritative and does not slide its deadline (#26).
+			local tAbsorbChanged = VUHDO_refreshAbsorbOnUnit(anArg1, true);
+			if (VUHDO_updateHealthBarsFor ~= nil) then
 				if (VUHDO_clearAbsorbDirtyUnit ~= nil) then
 					VUHDO_clearAbsorbDirtyUnit(anArg1);
 				end
 				VUHDO_updateHealthBarsFor(anArg1, 9); -- VUHDO_UPDATE_INC
+			end
+			if ((not tAbsorbChanged) and VUHDO_scheduleAbsorbAuthReread ~= nil) then
+				VUHDO_scheduleAbsorbAuthReread(anArg1);
 			end
 		end
 	elseif ("UNIT_HEALTH" == anEvent) then
@@ -438,6 +460,9 @@ function VUHDO_OnEvent(anInstance, anEvent, anArg1, anArg2, anArg3, anArg4, _, a
 			-- Soft-refresh before health paint so abs layout sees updated cache (#5).
 			if (VUHDO_CONFIG and VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
 				VUHDO_refreshAbsorbOnUnit(anArg1);
+			end
+			if (VUHDO_refreshHealAbsorbOnUnit ~= nil) then
+				VUHDO_refreshHealAbsorbOnUnit(anArg1);
 			end
 			VUHDO_updateHealth(anArg1, 2); -- VUHDO_UPDATE_HEALTH
 		end
@@ -470,6 +495,9 @@ function VUHDO_OnEvent(anInstance, anEvent, anArg1, anArg2, anArg3, anArg4, _, a
 			-- Soft refresh before max-HP paint (same order as UNIT_HEALTH / #5).
 			if (VUHDO_CONFIG and VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
 				VUHDO_refreshAbsorbOnUnit(anArg1);
+			end
+			if (VUHDO_refreshHealAbsorbOnUnit ~= nil) then
+				VUHDO_refreshHealAbsorbOnUnit(anArg1);
 			end
 			VUHDO_updateHealth(anArg1, VUHDO_UPDATE_HEALTH_MAX);
 		end
@@ -504,6 +532,9 @@ function VUHDO_OnEvent(anInstance, anEvent, anArg1, anArg2, anArg3, anArg4, _, a
 	elseif ("RAID_TARGET_UPDATE" == anEvent) then
 		VUHDO_TIMERS["CUSTOMIZE"] = 0.1;
 	elseif ("PLAYER_REGEN_ENABLED" == anEvent) then
+		if (VUHDO_BLIZZ_FRAMES_PENDING) then
+			VUHDO_initBlizzFrames();
+		end
 		if (not VUHDO_isReloadPending()) then
 			VUHDO_quickRaidReload();
 		end
@@ -574,9 +605,18 @@ function VUHDO_OnEvent(anInstance, anEvent, anArg1, anArg2, anArg3, anArg4, _, a
 		end
 	elseif ("INSPECT_TALENT_READY" == anEvent) then
 		VUHDO_inspectLockRole();
-	elseif ("PLAYER_TALENT_UPDATE" == anEvent) then
+	elseif ("PLAYER_TALENT_UPDATE" == anEvent or "PLAYER_TALENT_UPDATE_EX" == anEvent) then
 		if (VUHDO_VARIABLES_LOADED) then
 			VUHDO_playerTalentUpdate();
+		end
+	elseif ("UNIT_HEAL_ABSORB_AMOUNT_CHANGED" == anEvent) then
+		if (VUHDO_refreshHealAbsorbOnUnit ~= nil) then
+			VUHDO_refreshHealAbsorbOnUnit(anArg1);
+		end
+		if (VUHDO_CONFIG and VUHDO_CONFIG["ABSORB_SHOW_HEAL_ABSORB"]
+				and (VUHDO_RAID or tEmptyRaid)[anArg1] ~= nil
+				and VUHDO_updateHealthBarsFor ~= nil) then
+			VUHDO_updateHealthBarsFor(anArg1, 9); -- VUHDO_UPDATE_INC
 		end
 	elseif ("MODIFIER_STATE_CHANGED" == anEvent) then
 		if (VuhDoTooltip:IsShown()) then
@@ -730,6 +770,17 @@ function VUHDO_slashCmd(aCommand)
 		VUHDO_reloadUI();
 	elseif (tCommandWord == "rui") then
 		VUHDO_refreshUI();
+	elseif (tCommandWord == "sirus" or tCommandWord == "siruspreset") then
+		-- /vd sirus — apply class healer preset; /vd sirus seed — (re)install factory profiles
+		if (tParsedTexts[2] ~= nil and strlower(tParsedTexts[2]) == "seed") then
+			local tAdded, tUpdated = VUHDO_seedSirusPresets(true);
+			VUHDO_Msg(string.format(VUHDO_I18N_SIRUS_PRESET_SEEDED or "Sirus presets: +%d new, %d updated.", tAdded, tUpdated));
+			if (VUHDO_updateProfileSelectCombo ~= nil) then
+				VUHDO_updateProfileSelectCombo();
+			end
+		else
+			VUHDO_applySirusPresetForClass(VUHDO_PLAYER_CLASS);
+		end
 	elseif (strfind(tCommandWord, "role")) then
 		VUHDO_Msg("Player roles have been reset.");
 		VUHDO_resetTalentScan();
@@ -905,6 +956,10 @@ function VUHDO_loadVariables()
 	VUHDO_loadDefaultBouquets();
 	-- VUHDO_importSkinsArrangements();
 	VUHDO_initClassColors();
+	-- Factory profiles: Disc / Holy Pala / Resto (HoTs + absorbs). See VuhDoSirusPresets.lua.
+	if (VUHDO_seedSirusPresets ~= nil) then
+		VUHDO_seedSirusPresets(false);
+	end
 
 	VUHDO_lnfPatchFont(VuhDoOptionsTooltipText, "Text");
 end
@@ -977,16 +1032,19 @@ local function VUHDO_updateAllRange()
 			VUHDO_updateHealthBarsFor(tUnit, 4); -- VUHDO_UPDATE_DEBUFF
 		end
 
-		-- Check if unit is in range
+		-- Check if unit is in range (spell → item → Peacemaker / baseRange) (#20)
 		if (sIsRangeKnown) then
 			tIsInRange = tInfo["connected"] and
 							 (1 == IsSpellInRange(sRangeSpell, tUnit) or
+								 (IsItemInRange ~= nil and 1 == IsItemInRange(sRangeSpell, tUnit)) or
 								 (VUHDO_peacemakerGroupHeal ~= nil and VUHDO_peacemakerGroupHeal(tUnit)) or
 								 ((tInfo["dead"] or tInfo["charmed"]) and tInfo["baseRange"]) or "player" == tUnit or
 								 ((tUnit == "focus" or tUnit == "target") and CheckInteractDistance(tUnit, 1)));
 		else
-			tIsInRange = tInfo["connected"] and (tInfo["baseRange"] or "player" == tUnit or
-							 ((tUnit == "focus" or tUnit == "target") and CheckInteractDistance(tUnit, 1)));
+			tIsInRange = tInfo["connected"] and
+							 ((IsItemInRange ~= nil and 1 == IsItemInRange(sRangeSpell, tUnit)) or
+								 tInfo["baseRange"] or "player" == tUnit or
+								 ((tUnit == "focus" or tUnit == "target") and CheckInteractDistance(tUnit, 1)));
 		end
 
 		if (tInfo["range"] ~= tIsInRange) then
@@ -1134,8 +1192,12 @@ function VUHDO_OnUpdate(anInstance, aTimeDelta)
 		tTimeDelta = 0;
 	end
 
-	-- Absorbs: coalesce dirty redraws + poll BEFORE EVENT_COUNT / CONFIG_SHOW_RAID
-	-- gates so fallback still runs in combat and under event pressure (Muse P1).
+	-- Absorbs: delayed auth re-read, then coalesced dirty redraws + poll
+	-- BEFORE EVENT_COUNT / CONFIG_SHOW_RAID gates so fallback still runs
+	-- in combat and under event pressure (Muse P1).
+	if (VUHDO_flushAbsorbAuthReread ~= nil) then
+		VUHDO_flushAbsorbAuthReread();
+	end
 	if (VUHDO_flushAbsorbDirty ~= nil) then
 		VUHDO_flushAbsorbDirty();
 	end

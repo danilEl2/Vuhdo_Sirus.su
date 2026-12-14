@@ -313,6 +313,7 @@ VUHDO_I18N_BOUQUET_NEW_ITEM_NAME = "-- enter (de)buff here --";
 
 
 VUHDO_I18N_DEF_BOUQUET_TANK_COOLDOWNS = "Tank Cooldowns";
+VUHDO_I18N_DEF_BOUQUET_SIRUS_HEALER = "Sirus Healer Buffs";
 VUHDO_I18N_DEF_BOUQUET_PW_S_WEAKENED_SOUL = "PW:S & Weakened Soul";
 VUHDO_I18N_DEF_BOUQUET_BORDER_MULTI_AGGRO = "Border: Multi + Aggro";
 VUHDO_I18N_DEF_BOUQUET_BORDER_MULTI = "Border: Multi";
@@ -404,3 +405,8 @@ VUHDO_I18N_LOAD_PROFILE = "Load Profile";
 VUHDO_I18N_DC_SHIELD_NO_MACROS = "No free macro slots for this toon... d/c shield temporarily disabled.";
 VUHDO_I18N_BROKER_TOOLTIP_1 = "|cffffff00Left Click|r to show options menu";
 VUHDO_I18N_BROKER_TOOLTIP_2 = "|cffffff00Right Click|r to show popup menu";
+
+-- Sirus healer presets (P1)
+VUHDO_I18N_SIRUS_PRESET_APPLIED = "Applied Sirus preset: ";
+VUHDO_I18N_SIRUS_PRESET_NO_CLASS = "No Sirus healer preset for this class (Priest / Paladin / Druid / Shaman).";
+VUHDO_I18N_SIRUS_PRESET_SEEDED = "Sirus presets: +%d new, %d updated.";

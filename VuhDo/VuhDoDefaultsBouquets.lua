@@ -1,6 +1,37 @@
 
+-- Shared template for icon-style bouquet entries (tank CDs / Sirus healer buffs).
+local function VUHDO_makeIconBouquetItem(aSpellName)
+	return {
+		["name"] = aSpellName,
+		["mine"] = true,
+		["others"] = true,
+		["icon"] = 1,
+		["color"] = {
+			["R"] = 1, ["G"] = 1, ["B"] = 1, ["O"] = 1,
+			["TR"] = 1, ["TG"] = 1, ["TB"] = 1, ["TO"] = 1,
+			["useText"] = true, ["useBackground"] = true, ["useOpacity"] = true,
+			["isManuallySet"] = true,
+		},
+		["custom"] = {
+			[1] = 1,
+			["radio"] = 1,
+			["bright"] = 1.0,
+			["grad_med"] = {
+				["R"] = 0.6, ["G"] = 0.6, ["B"] = 0.6, ["O"] = 1,
+				["TR"] = 0.6, ["TG"] = 0.6, ["TB"] = 0.6, ["TO"] = 1,
+				["useText"] = true, ["useBackground"] = true, ["useOpacity"] = true,
+			},
+			["grad_low"] = {
+				["R"] = 0.3, ["G"] = 0.3, ["B"] = 0.3, ["O"] = 1,
+				["TR"] = 0.3, ["TG"] = 0.3, ["TB"] = 0.3, ["TO"] = 1,
+				["useText"] = true, ["useBackground"] = true, ["useOpacity"] = true,
+			},
+		},
+	};
+end
+
 VUHDO_DEFAULT_BOUQUETS = {
-	["VERSION"] = 1,
+	["VERSION"] = 3,
 	["SELECTED"] = nil,
 	["STORED"] = {
 
@@ -929,6 +960,22 @@ VUHDO_DEFAULT_BOUQUETS = {
 			},
 		},
 
+		[VUHDO_I18N_DEF_BOUQUET_SIRUS_HEALER] = {
+			VUHDO_makeIconBouquetItem(VUHDO_SPELL_ID_HAND_OF_GOD),
+			VUHDO_makeIconBouquetItem(VUHDO_SPELL_ID_GODS_GRACE),
+			VUHDO_makeIconBouquetItem(VUHDO_SPELL_ID_COVER_OF_LIGHT),
+			VUHDO_makeIconBouquetItem(VUHDO_SPELL_ID_RESIDUAL_SHINE),
+			VUHDO_makeIconBouquetItem(VUHDO_SPELL_ID_THE_GIFT_OF_ISERA),
+			VUHDO_makeIconBouquetItem(VUHDO_SPELL_ID_FLOWERING_PERIOD),
+			VUHDO_makeIconBouquetItem(VUHDO_SPELL_ID_BLOSSOMING),
+			VUHDO_makeIconBouquetItem(VUHDO_SPELL_ID_HEALING_RAIN_SIRUS),
+			VUHDO_makeIconBouquetItem(VUHDO_SPELL_ID_PRIMEVAL_MOISTURE),
+			VUHDO_makeIconBouquetItem(VUHDO_SPELL_ID_AURA_MASTERY),
+			VUHDO_makeIconBouquetItem(VUHDO_SPELL_ID_DIVINE_GUARDIAN),
+			VUHDO_makeIconBouquetItem(VUHDO_SPELL_ID_SACRED_SACRIFICE),
+			VUHDO_makeIconBouquetItem(VUHDO_SPELL_ID_BUFF_ICE_BLOCK),
+		},
+
 	},
 };
 
@@ -1632,6 +1679,13 @@ function VUHDO_loadDefaultBouquets()
 	if (VUHDO_BOUQUETS["VERSION"] < 2) then
 		VUHDO_BOUQUETS["VERSION"] = 2;
 		VUHDO_addDefaultBouquet(VUHDO_DEFAULT_BACKGROUND_BOUQUETS);
+	end
+	if (VUHDO_BOUQUETS["VERSION"] < 3) then
+		VUHDO_BOUQUETS["VERSION"] = 3;
+		if (VUHDO_BOUQUETS["STORED"][VUHDO_I18N_DEF_BOUQUET_SIRUS_HEALER] == nil) then
+			VUHDO_BOUQUETS["STORED"][VUHDO_I18N_DEF_BOUQUET_SIRUS_HEALER]
+				= VUHDO_deepCopyTable(VUHDO_DEFAULT_BOUQUETS["STORED"][VUHDO_I18N_DEF_BOUQUET_SIRUS_HEALER]);
+		end
 	end
 	VUHDO_buildGenericHealthBarBouquet();
 

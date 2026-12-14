@@ -15,6 +15,7 @@ local VUHDO_BAR_ICON_CHARGES = {};
 local VUHDO_BAR_ICON_NAMES = {};
 local VUHDO_INC_HEAL_BAR = {};
 local VUHDO_OTHER_INC_HEAL_BAR = {};
+local VUHDO_HEAL_ABSORB_BAR = {};
 
 VUHDO_BUTTON_CACHE = {};
 local VUHDO_BUTTON_CACHE = VUHDO_BUTTON_CACHE;
@@ -142,6 +143,30 @@ function VUHDO_getOtherIncHealBar(aButton)
 end
 
 --
+-- Heal-absorb bar (index 18): dynamic under HlBar, feature-detect API (#19).
+function VUHDO_getHealAbsorbBar(aButton)
+	local tHlBar = VUHDO_getHealthBar(aButton, 1);
+
+	if (tHlBar == nil or tHlBar == VuhDoDummyStatusBar) then
+		return nil;
+	end
+
+	local tHealAbsBar = VUHDO_HEAL_ABSORB_BAR[aButton];
+
+	if (tHealAbsBar == nil) then
+		tHealAbsBar = CreateFrame("StatusBar", tHlBar:GetName() .. "HealAbsBar", tHlBar, "VuhDoStatusBar");
+		tHealAbsBar:SetAllPoints(tHlBar);
+		tHealAbsBar:SetValue(0);
+		tHealAbsBar:SetValueRange(0, 0);
+		VUHDO_HEAL_ABSORB_BAR[aButton] = tHealAbsBar;
+		if (VUHDO_HEALTH_BAR[aButton] ~= nil) then
+			VUHDO_HEALTH_BAR[aButton][18] = tHealAbsBar;
+		end
+	end
+
+	return tHealAbsBar;
+end
+
 function VUHDO_applyHealBarStackOrder(aButton)
 	local tHlBar = VUHDO_getHealthBar(aButton, 1);
 	local tIcBar = VUHDO_getHealthBar(aButton, 6);
@@ -155,17 +180,22 @@ function VUHDO_applyHealBarStackOrder(aButton)
 	local tBase = tHlBar:GetFrameLevel();
 	tHlBar:SetFrameLevel(tBase);
 
+	local tHealAbsBar = VUHDO_getHealAbsorbBar(aButton);
+	if (tHealAbsBar ~= nil) then
+		tHealAbsBar:SetFrameLevel(tBase + 1);
+	end
+
 	local tOtherIncBar = VUHDO_getOtherIncHealBar(aButton);
 	if (tOtherIncBar ~= nil) then
-		tOtherIncBar:SetFrameLevel(tBase + 1);
+		tOtherIncBar:SetFrameLevel(tBase + 2);
 	end
 
 	local tIncHealBar = VUHDO_getIncHealBar(aButton);
 	if (tIncHealBar ~= nil) then
-		tIncHealBar:SetFrameLevel(tBase + 2);
+		tIncHealBar:SetFrameLevel(tBase + 3);
 	end
 
-	tAbsBar:SetFrameLevel(tBase + 3);
+	tAbsBar:SetFrameLevel(tBase + 4);
 	tIcBar:SetValueRange(0, 0);
 end
 

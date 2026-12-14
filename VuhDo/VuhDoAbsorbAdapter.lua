@@ -19,6 +19,9 @@ local VUHDO_updateAllRaidBars;
 local VUHDO_ABSORB_CACHE = {};
 -- GetTime() when a positive cache value was last written (for sticky TTL).
 local VUHDO_ABSORB_CACHE_TIME = {};
+-- Heal-absorb is a separate read (#19). Display never calls the native;
+-- refresh on health / aura / UNIT_HEAL_ABSORB_AMOUNT_CHANGED / poll owns it.
+local VUHDO_HEAL_ABSORB_CACHE = {};
 -- Soft-zero confirm: count + GetTime of first soft zero in the streak.
 -- Second soft zero counts only after ZERO_CONFIRM_SEC (avoids UNIT_MAXHEALTH+UNIT_HEALTH same-tick wipe).
 local VUHDO_ABSORB_ZERO_STREAK = {};
@@ -28,6 +31,13 @@ local VUHDO_ABSORB_ZERO_CONFIRM_SEC = 0.25;
 local VUHDO_ABSORB_DIRTY = {};
 local VUHDO_ABSORB_DIRTY_PENDING = false;
 local VUHDO_ABSORB_DIRTY_FLUSH = {};
+-- One-shot delayed re-read after UNIT_ABSORB_AMOUNT_CHANGED when the first
+-- read did not change the cache (API lag, #24/#25). Soft path only: a 0 is
+-- not written until ZERO_CONFIRM_SEC, same as health/aura (#26). The due
+-- time is not moved if a slot for this unit is already queued.
+local VUHDO_ABSORB_AUTH_REREAD = {};
+local VUHDO_ABSORB_AUTH_REREAD_PENDING = false;
+local VUHDO_ABSORB_AUTH_REREAD_SEC = 0.08;
 
 function VUHDO_absorbAdapterInitBurst()
 	VUHDO_CONFIG = VUHDO_GLOBAL["VUHDO_CONFIG"];
@@ -94,6 +104,51 @@ function VUHDO_clearAbsorbDirtyUnit(aUnit)
 	VUHDO_ABSORB_DIRTY[aUnit] = nil;
 end
 
+-- Queue a one-shot ~80 ms soft re-read if the auth event saw no cache change.
+-- A later event in the same burst does not push an existing deadline (#26).
+function VUHDO_scheduleAbsorbAuthReread(aUnit)
+	if (aUnit == nil) then
+		return;
+	end
+
+	if (VUHDO_ABSORB_AUTH_REREAD[aUnit] == nil) then
+		VUHDO_ABSORB_AUTH_REREAD[aUnit] = GetTime() + VUHDO_ABSORB_AUTH_REREAD_SEC;
+	end
+	VUHDO_ABSORB_AUTH_REREAD_PENDING = true;
+end
+
+function VUHDO_flushAbsorbAuthReread()
+	if (not VUHDO_ABSORB_AUTH_REREAD_PENDING) then
+		return;
+	end
+
+	local tNow = GetTime();
+	local tAnyLeft = false;
+	local tUnit;
+	local tDue;
+	local tChanged;
+	for tUnit, tDue in pairs(VUHDO_ABSORB_AUTH_REREAD) do
+		if (tNow >= tDue) then
+			VUHDO_ABSORB_AUTH_REREAD[tUnit] = nil;
+			if (VUHDO_RAID ~= nil and VUHDO_RAID[tUnit] ~= nil
+					and VUHDO_CONFIG ~= nil and VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
+				-- false = soft. Authoritative true would write live 0 at once
+				-- and skip the 0.25 s confirm that health/aura/poll use (#26).
+				tChanged = VUHDO_refreshAbsorbOnUnit(tUnit, false);
+				if (tChanged) then
+					VUHDO_clearAbsorbDirtyUnit(tUnit);
+					if (VUHDO_updateHealthBarsFor ~= nil) then
+						VUHDO_updateHealthBarsFor(tUnit, 9); -- VUHDO_UPDATE_INC
+					end
+				end
+			end
+		else
+			tAnyLeft = true;
+		end
+	end
+	VUHDO_ABSORB_AUTH_REREAD_PENDING = tAnyLeft;
+end
+
 --
 -- Flush coalesced absorb/inc redraws (call from OnUpdate; not synchronously from poll).
 function VUHDO_flushAbsorbDirty()
@@ -121,9 +176,9 @@ function VUHDO_flushAbsorbDirty()
 end
 
 --
--- Display read (read-only vs cache/streak): prefer live API, else sticky cache
--- while within TTL. Must NOT write CACHE=0 or reset soft-zero streak — zero is
--- owned by refreshAbsorbOnUnit (soft confirm / poll / UNIT_ABSORB).
+-- Display read: cache only (#16). Native UnitGetTotalAbsorbs runs in
+-- refreshAbsorbOnUnit (events, poll, explicit dirty). Must NOT write CACHE
+-- or reset soft-zero streak — zero is owned by refresh.
 function VUHDO_getAbsorbOnUnit(aUnit)
 	if (VUHDO_CONFIG == nil or VUHDO_CONFIG["SHOW_ABSORBS"] == false) then
 		return 0;
@@ -132,11 +187,6 @@ function VUHDO_getAbsorbOnUnit(aUnit)
 	-- Options demo reuses raidN tokens; never paint live shields onto fake bars (#13).
 	if (VUHDO_isConfigDemoUsers ~= nil and VUHDO_isConfigDemoUsers()) then
 		return 0;
-	end
-
-	local tLive = VUHDO_unitGetTotalAbsorbs(aUnit) or 0;
-	if (tLive > 0) then
-		return tLive;
 	end
 
 	local tCached = VUHDO_ABSORB_CACHE[aUnit] or 0;
@@ -183,7 +233,10 @@ function VUHDO_clearAbsorbCache()
 	wipe(VUHDO_ABSORB_ZERO_STREAK_AT);
 	wipe(VUHDO_ABSORB_DIRTY);
 	wipe(VUHDO_ABSORB_DIRTY_FLUSH);
+	wipe(VUHDO_ABSORB_AUTH_REREAD);
+	wipe(VUHDO_HEAL_ABSORB_CACHE);
 	VUHDO_ABSORB_DIRTY_PENDING = false;
+	VUHDO_ABSORB_AUTH_REREAD_PENDING = false;
 end
 
 --
@@ -281,6 +334,7 @@ function VUHDO_refreshAllAbsorbs()
 	for tUnit, tInfo in pairs(VUHDO_RAID) do
 		if (tInfo["connected"] and not tInfo["dead"]) then
 			VUHDO_refreshAbsorbOnUnit(tUnit, "poll");
+			VUHDO_refreshHealAbsorbOnUnit(tUnit);
 		else
 			-- Dead / offline: drop sticky cache and queue overlay wipe (weekly P3).
 			local tHadAbsorb = (VUHDO_ABSORB_CACHE[tUnit] or 0) > 0;
@@ -288,6 +342,7 @@ function VUHDO_refreshAllAbsorbs()
 			VUHDO_ABSORB_CACHE_TIME[tUnit] = nil;
 			VUHDO_ABSORB_ZERO_STREAK[tUnit] = 0;
 			VUHDO_ABSORB_ZERO_STREAK_AT[tUnit] = nil;
+			VUHDO_HEAL_ABSORB_CACHE[tUnit] = nil;
 			if (tHadAbsorb) then
 				VUHDO_markAbsorbDirty(tUnit);
 			end
@@ -398,11 +453,62 @@ function VUHDO_setAbsorbEnabled()
 end
 
 --
--- Register the event only. VUHDO_HAS_ABSORB_EVENT stays false until the first
--- UNIT_ABSORB_AMOUNT_CHANGED arrives (see VuhDoEventHandler) so UNIT_AURA
--- soft-refresh remains active on builds where the API exists but the event does not.
+-- Register the event only. VUHDO_HAS_ABSORB_EVENT is set on first delivery
+-- (see VuhDoEventHandler). UNIT_AURA soft-refresh stays on even after that:
+-- Sirus may omit UNIT_ABSORB_AMOUNT_CHANGED for non-DC shields (#25).
 function VUHDO_registerAbsorbEvents(anInstance)
 	if (VUHDO_IS_NATIVE_ABSORBS and anInstance ~= nil) then
 		anInstance:RegisterEvent("UNIT_ABSORB_AMOUNT_CHANGED");
+	end
+end
+
+--
+-- Native heal-absorb write (#19). Display-read must not call the API (#16).
+-- Option off or demo: leave the cache alone and let get return 0.
+function VUHDO_refreshHealAbsorbOnUnit(aUnit)
+	if (not VUHDO_IS_NATIVE_HEAL_ABSORBS or aUnit == nil) then
+		return;
+	end
+	if (VUHDO_CONFIG == nil or not VUHDO_CONFIG["ABSORB_SHOW_HEAL_ABSORB"]) then
+		return;
+	end
+	if (VUHDO_isConfigDemoUsers ~= nil and VUHDO_isConfigDemoUsers()) then
+		return;
+	end
+
+	local tFn = _G["UnitGetTotalHealAbsorbs"];
+	if (type(tFn) ~= "function") then
+		VUHDO_HEAL_ABSORB_CACHE[aUnit] = 0;
+		return;
+	end
+	VUHDO_HEAL_ABSORB_CACHE[aUnit] = tFn(aUnit) or 0;
+end
+
+--
+-- Thin heal-absorb read (#19). Cache only. No-op when API missing or option off.
+-- Does not touch the damage-absorb cache / soft-zero path.
+function VUHDO_getHealAbsorbOnUnit(aUnit)
+	if (not VUHDO_IS_NATIVE_HEAL_ABSORBS) then
+		return 0;
+	end
+	if (VUHDO_CONFIG == nil or not VUHDO_CONFIG["ABSORB_SHOW_HEAL_ABSORB"]) then
+		return 0;
+	end
+	if (aUnit == nil) then
+		return 0;
+	end
+	if (VUHDO_isConfigDemoUsers ~= nil and VUHDO_isConfigDemoUsers()) then
+		return 0;
+	end
+
+	return VUHDO_HEAL_ABSORB_CACHE[aUnit] or 0;
+end
+
+--
+function VUHDO_registerHealAbsorbEvents(anInstance)
+	if (VUHDO_IS_NATIVE_HEAL_ABSORBS and anInstance ~= nil) then
+		pcall(function()
+			anInstance:RegisterEvent("UNIT_HEAL_ABSORB_AMOUNT_CHANGED");
+		end);
 	end
 end

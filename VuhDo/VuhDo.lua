@@ -394,7 +394,8 @@ function VUHDO_setHealth(aUnit, aMode)
 					tClassId = VUHDO_ID_PETS;
 				end
 			else
-				tClassId = VUHDO_CLASS_IDS[tClassName];
+				-- Unknown Sirus class token → pet/default color, never nil (#33).
+				tClassId = VUHDO_CLASS_IDS[tClassName] or VUHDO_ID_PETS;
 			end
 
 			tName, tRealm = UnitName(aUnit);

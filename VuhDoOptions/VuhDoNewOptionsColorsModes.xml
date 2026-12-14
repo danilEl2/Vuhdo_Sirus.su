@@ -8,7 +8,7 @@
         <Anchors>
           <Anchor point="TOPLEFT">
             <Offset>
-              <AbsDimension x="20" y="-363" />
+              <AbsDimension x="20" y="-439" />
             </Offset>
           </Anchor>
         </Anchors>
@@ -76,7 +76,7 @@
         <Anchors>
           <Anchor point="TOPLEFT">
             <Offset>
-              <AbsDimension x="205" y="-358" />
+              <AbsDimension x="205" y="-434" />
             </Offset>
           </Anchor>
         </Anchors>
@@ -175,7 +175,7 @@
 
       <Frame name="$parentNormalModePanel" inherits="VuhDoPanelTemplate">
         <Size>
-          <AbsDimension x="321" y="314" />
+          <AbsDimension x="321" y="390" />
         </Size>
         <Anchors>
           <Anchor point="TOPLEFT">
@@ -378,11 +378,101 @@
       			</Scripts>
           </CheckButton>
 
-          <CheckButton name="$parentRangeOpacCheckBox" inherits="VuhDoCheckBoxTemplate">
+          <CheckButton name="$parentAbsorbsX2OpacCheckBox" inherits="VuhDoCheckBoxTemplate">
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
                   <AbsDimension x="247" y="-276" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_PANEL_SETUP.BAR_COLORS.ABSORBS_X2.useOpacity");
+			      	</OnLoad>
+      			</Scripts>
+          </CheckButton>
+
+          <CheckButton name="$parentAbsorbsX2TextCheckBox" inherits="VuhDoCheckBoxTemplate">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="192" y="-276" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_PANEL_SETUP.BAR_COLORS.ABSORBS_X2.useText");
+			      	</OnLoad>
+      			</Scripts>
+          </CheckButton>
+
+          <CheckButton name="$parentAbsorbsX2BackCheckBox" inherits="VuhDoCheckBoxTemplate">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="136" y="-276" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_PANEL_SETUP.BAR_COLORS.ABSORBS_X2.useBackground");
+			      	</OnLoad>
+      			</Scripts>
+          </CheckButton>
+
+          <CheckButton name="$parentAbsorbsX3OpacCheckBox" inherits="VuhDoCheckBoxTemplate">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="247" y="-314" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_PANEL_SETUP.BAR_COLORS.ABSORBS_X3.useOpacity");
+			      	</OnLoad>
+      			</Scripts>
+          </CheckButton>
+
+          <CheckButton name="$parentAbsorbsX3TextCheckBox" inherits="VuhDoCheckBoxTemplate">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="192" y="-314" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_PANEL_SETUP.BAR_COLORS.ABSORBS_X3.useText");
+			      	</OnLoad>
+      			</Scripts>
+          </CheckButton>
+
+          <CheckButton name="$parentAbsorbsX3BackCheckBox" inherits="VuhDoCheckBoxTemplate">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="136" y="-314" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_PANEL_SETUP.BAR_COLORS.ABSORBS_X3.useBackground");
+			      	</OnLoad>
+      			</Scripts>
+          </CheckButton>
+
+          <CheckButton name="$parentRangeOpacCheckBox" inherits="VuhDoCheckBoxTemplate">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="247" y="-352" />
                 </Offset>
               </Anchor>
             </Anchors>
@@ -397,7 +487,7 @@
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="192" y="-276" />
+                  <AbsDimension x="192" y="-352" />
                 </Offset>
               </Anchor>
             </Anchors>
@@ -412,7 +502,7 @@
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="136" y="-276" />
+                  <AbsDimension x="136" y="-352" />
                 </Offset>
               </Anchor>
             </Anchors>
@@ -679,11 +769,45 @@
       			</Scripts>
           </Frame>
 
-          <Frame name="$parentRangeTexture" inherits="VuhDoContextColorSwatchTexture">
+          <Frame name="$parentAbsorbsX2Texture" inherits="VuhDoContextColorSwatchTexture">
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
                   <AbsDimension x="13" y="-276" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_PANEL_SETUP.BAR_COLORS.ABSORBS_X2");
+			      		VUHDO_lnfInitColorSwatch(self, VUHDO_I18N_ABSORBS_X2, VUHDO_I18N_ABSORBS_X2);
+					    	VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_517);
+			      	</OnLoad>
+      			</Scripts>
+          </Frame>
+
+          <Frame name="$parentAbsorbsX3Texture" inherits="VuhDoContextColorSwatchTexture">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="13" y="-314" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_PANEL_SETUP.BAR_COLORS.ABSORBS_X3");
+			      		VUHDO_lnfInitColorSwatch(self, VUHDO_I18N_ABSORBS_X3, VUHDO_I18N_ABSORBS_X3);
+					    	VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_518);
+			      	</OnLoad>
+      			</Scripts>
+          </Frame>
+
+          <Frame name="$parentRangeTexture" inherits="VuhDoContextColorSwatchTexture">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="13" y="-352" />
                 </Offset>
               </Anchor>
             </Anchors>

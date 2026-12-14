@@ -75,6 +75,29 @@ VUHDO_SPELL_ID_WILD_GROWTH = GetSpellInfo(48438);
 VUHDO_SPELL_ID_IMPROVED_SHADOWFORM = GetSpellInfo(47569);
 VUHDO_SPELL_ID_CYCLONE = GetSpellInfo(33786);
 
+-- Paladin externals (vanilla IDs missing from prior ConstSpells)
+VUHDO_SPELL_ID_AURA_MASTERY = GetSpellInfo(31821) or "Aura Mastery";
+VUHDO_SPELL_ID_DIVINE_GUARDIAN = GetSpellInfo(70940) or "Divine Guardian";
+VUHDO_SPELL_ID_SACRED_SACRIFICE = GetSpellInfo(64205) or "Sacred Sacrifice";
+
+---------------------------------------
+-- Sirus custom healer buffs / HoTs
+-- Fallback EN names when GetSpellInfo(id) is nil (non-Sirus / missing DBC).
+---------------------------------------
+VUHDO_SPELL_ID_HAND_OF_GOD = GetSpellInfo(304704) or "Hand of God";
+VUHDO_SPELL_ID_GODS_GRACE = GetSpellInfo(319166) or "God's Grace";
+VUHDO_SPELL_ID_COVER_OF_LIGHT = GetSpellInfo(319738) or "Cover of Light";
+VUHDO_SPELL_ID_RESIDUAL_SHINE = GetSpellInfo(319540) or "Residual Shine";
+VUHDO_SPELL_ID_HAND_OF_THE_GUARDIANS = GetSpellInfo(313104) or "Hand of the Guardians";
+VUHDO_SPELL_ID_TOUCH_OF_THE_TITANS = GetSpellInfo(313106) or "Touch of the Titans";
+VUHDO_SPELL_ID_ACCESSORY_HEALING = GetSpellInfo(311060) or "Accessory Healing";
+VUHDO_SPELL_ID_THE_GIFT_OF_ISERA = GetSpellInfo(308090) or "The Gift of Isera";
+VUHDO_SPELL_ID_FLOWERING_PERIOD = GetSpellInfo(308093) or "Flowering Period";
+VUHDO_SPELL_ID_BLOSSOMING = GetSpellInfo(308094) or "Blossoming";
+VUHDO_SPELL_ID_RENEWAL_SIRUS = GetSpellInfo(305081) or "Renewal";
+VUHDO_SPELL_ID_HEALING_RAIN_SIRUS = GetSpellInfo(308017) or "Healing Rain";
+VUHDO_SPELL_ID_PRIMEVAL_MOISTURE = GetSpellInfo(308015) or "Primeval Moisture";
+
 ------------------
 -- Buff categories
 ------------------

@@ -181,27 +181,59 @@ function VUHDO_updateSmoothBars(aTimeDelta)
 	end
 
 	for tBar, _ in pairs(sActiveAbsorbs) do
+		local tWidthDone = true;
+		local tMultDone = true;
+		local tMultTarget = tBar["vuhdoAbsorbMultTarget"];
+		local tMultCur;
+		local tMultNew;
+		local tMultEps;
+		local tSmoothOn = VUHDO_barIsSmoothEnabled(tBar);
+
 		tTarget = tBar["vuhdoAbsorbWidthTarget"];
-		if (tTarget == nil or not VUHDO_barIsSmoothEnabled(tBar)) then
-			if (tTarget ~= nil) then
-				tBar["vuhdoAbsorbWidthCur"] = tTarget;
+		if (tTarget == nil) then
+			sActiveAbsorbs[tBar] = nil;
+		elseif (not tSmoothOn) then
+			tBar["vuhdoAbsorbWidthCur"] = tTarget;
+			if (tMultTarget ~= nil) then
+				tBar["vuhdoAbsorbMultCur"] = tMultTarget;
 			end
 			sActiveAbsorbs[tBar] = nil;
 			VUHDO_smoothPaintAbsorb(tBar);
 		else
 			tAmount = VUHDO_smoothStepAmount(tBar, tDelta);
+
 			tCur = tBar["vuhdoAbsorbWidthCur"];
 			if (tCur == nil) then
 				tCur = tTarget;
 			end
 			tNew = (1 - tAmount) * tCur + tAmount * tTarget;
-
 			if (abs(tNew - tTarget) <= VUHDO_SMOOTH_CLOSE_EPS) then
 				tNew = tTarget;
-				sActiveAbsorbs[tBar] = nil;
+			else
+				tWidthDone = false;
+			end
+			tBar["vuhdoAbsorbWidthCur"] = tNew;
+
+			-- Lerp absorb/max so each 1× lap re-fills 0→100% with changing color.
+			-- Scale step to ~same duration as a 0..100 width travel across 0..5×.
+			if (tMultTarget ~= nil) then
+				tMultCur = tBar["vuhdoAbsorbMultCur"];
+				if (tMultCur == nil) then
+					tMultCur = tMultTarget;
+				end
+				tMultNew = (1 - tAmount) * tMultCur + tAmount * tMultTarget;
+				tMultEps = VUHDO_SMOOTH_CLOSE_EPS * 0.05;
+				if (abs(tMultNew - tMultTarget) <= tMultEps) then
+					tMultNew = tMultTarget;
+				else
+					tMultDone = false;
+				end
+				tBar["vuhdoAbsorbMultCur"] = tMultNew;
 			end
 
-			tBar["vuhdoAbsorbWidthCur"] = tNew;
+			if (tWidthDone and tMultDone) then
+				sActiveAbsorbs[tBar] = nil;
+			end
 			VUHDO_smoothPaintAbsorb(tBar);
 		end
 	end
@@ -216,6 +248,57 @@ end);
 
 
 --
+function VUHDO_setAbsorbMultInstant(aHlBar, aMult)
+	if (aHlBar == nil or aHlBar == VuhDoDummyStatusBar) then
+		return;
+	end
+
+	if ((aMult or 0) < 0) then
+		aMult = 0;
+	end
+	aHlBar["vuhdoAbsorbMultCur"] = aMult;
+	aHlBar["vuhdoAbsorbMultTarget"] = aMult;
+end
+
+
+
+-- Smooth absorb/max so lap frame (frac of each 1×) and ladder color animate past 2×.
+function VUHDO_setAbsorbMultSmoothed(aHlBar, aMult)
+	local tEps;
+
+	if (aHlBar == nil or aHlBar == VuhDoDummyStatusBar) then
+		return;
+	end
+
+	if ((aMult or 0) < 0) then
+		aMult = 0;
+	end
+
+	if (not VUHDO_barIsSmoothEnabled(aHlBar)) then
+		VUHDO_setAbsorbMultInstant(aHlBar, aMult);
+		return;
+	end
+
+	tEps = VUHDO_SMOOTH_CLOSE_EPS * 0.05;
+	if (aHlBar["vuhdoAbsorbMultCur"] == nil) then
+		aHlBar["vuhdoAbsorbMultCur"] = aMult;
+		aHlBar["vuhdoAbsorbMultTarget"] = aMult;
+		return;
+	end
+
+	aHlBar["vuhdoAbsorbMultTarget"] = aMult;
+	if (abs(aHlBar["vuhdoAbsorbMultCur"] - aMult) <= tEps) then
+		aHlBar["vuhdoAbsorbMultCur"] = aMult;
+		return;
+	end
+
+	-- Keep OnUpdate alive when ≤1× width is already capped at 100%.
+	sActiveAbsorbs[aHlBar] = true;
+end
+
+
+
+--
 function VUHDO_setAbsorbWidthInstant(aHlBar, aWidthPct)
 	if (aHlBar == nil or aHlBar == VuhDoDummyStatusBar) then
 		return;
@@ -225,6 +308,9 @@ function VUHDO_setAbsorbWidthInstant(aHlBar, aWidthPct)
 	sActiveAbsorbs[aHlBar] = nil;
 	aHlBar["vuhdoAbsorbWidthCur"] = aWidthPct;
 	aHlBar["vuhdoAbsorbWidthTarget"] = aWidthPct;
+	if (aWidthPct <= 0) then
+		VUHDO_setAbsorbMultInstant(aHlBar, 0);
+	end
 	VUHDO_smoothPaintAbsorb(aHlBar);
 end
 
@@ -232,6 +318,8 @@ end
 
 --
 function VUHDO_setAbsorbWidthSmoothed(aHlBar, aWidthPct)
+	local tMultEps;
+
 	if (aHlBar == nil or aHlBar == VuhDoDummyStatusBar) then
 		return;
 	end
@@ -243,17 +331,26 @@ function VUHDO_setAbsorbWidthSmoothed(aHlBar, aWidthPct)
 		return;
 	end
 
+	tMultEps = VUHDO_SMOOTH_CLOSE_EPS * 0.05;
 	if (aHlBar["vuhdoAbsorbWidthCur"] == nil) then
 		aHlBar["vuhdoAbsorbWidthCur"] = aWidthPct;
 		aHlBar["vuhdoAbsorbWidthTarget"] = aWidthPct;
-		sActiveAbsorbs[aHlBar] = nil;
+		if (aHlBar["vuhdoAbsorbMultTarget"] == nil
+				or abs((aHlBar["vuhdoAbsorbMultCur"] or 0) - aHlBar["vuhdoAbsorbMultTarget"])
+					<= tMultEps) then
+			sActiveAbsorbs[aHlBar] = nil;
+		end
 		return;
 	end
 
 	aHlBar["vuhdoAbsorbWidthTarget"] = aWidthPct;
 	if (abs(aHlBar["vuhdoAbsorbWidthCur"] - aWidthPct) <= VUHDO_SMOOTH_CLOSE_EPS) then
 		aHlBar["vuhdoAbsorbWidthCur"] = aWidthPct;
-		sActiveAbsorbs[aHlBar] = nil;
+		if (aHlBar["vuhdoAbsorbMultTarget"] == nil
+				or abs((aHlBar["vuhdoAbsorbMultCur"] or 0) - aHlBar["vuhdoAbsorbMultTarget"])
+					<= tMultEps) then
+			sActiveAbsorbs[aHlBar] = nil;
+		end
 		return;
 	end
 
@@ -299,6 +396,8 @@ function VUHDO_setHealthBarSmooth(aBar, aPanelNum)
 	sActiveAbsorbs[aBar] = nil;
 	aBar["vuhdoAbsorbWidthCur"] = nil;
 	aBar["vuhdoAbsorbWidthTarget"] = nil;
+	aBar["vuhdoAbsorbMultCur"] = nil;
+	aBar["vuhdoAbsorbMultTarget"] = nil;
 
 	if (aBar["SetValue"] ~= VUHDO_barSetSmoothedValue) then
 		if (aBar["SetValueInstant"] == nil) then

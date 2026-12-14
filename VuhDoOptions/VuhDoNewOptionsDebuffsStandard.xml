@@ -117,6 +117,22 @@
       			</Scripts>
           </CheckButton>
 
+          <CheckButton name="$parentWarnRangeOnlyCheckButton" text="VUHDO_I18N_DEBUFF_WARN_RANGE_ONLY" inherits="VuhDoCheckButtonTemplate">
+            <Anchors>
+              <Anchor point="TOPLEFT">
+                <Offset>
+                  <AbsDimension x="118" y="-62" />
+                </Offset>
+              </Anchor>
+            </Anchors>
+			      <Scripts>
+			      	<OnLoad>
+			      		VUHDO_lnfSetModel(self, "VUHDO_CONFIG.DEBUFF_WARN_RANGE_ONLY");
+			      		VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_524);
+			      	</OnLoad>
+      			</Scripts>
+          </CheckButton>
+
           <Frame name="$parentTitleLabel" inherits="VuhDoLabelFrameTemplate">
             <Size>
               <AbsDimension x="225" y="18" />
