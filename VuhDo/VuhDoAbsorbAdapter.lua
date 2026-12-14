@@ -19,6 +19,10 @@ local VUHDO_updateAllRaidBars;
 local VUHDO_ABSORB_CACHE = {};
 -- GetTime() when a positive cache value was last written (for sticky TTL).
 local VUHDO_ABSORB_CACHE_TIME = {};
+-- Display read returned 0 because the cache was past the watchdog.
+-- The next positive refresh must redraw: an unchanged poll used to refresh
+-- the timestamp and leave the bar hidden until some later layout.
+local VUHDO_ABSORB_TTL_BLANKED = {};
 -- Heal-absorb is a separate read (#19). Display never calls the native;
 -- refresh on health / aura / UNIT_HEAL_ABSORB_AMOUNT_CHANGED / poll owns it.
 local VUHDO_HEAL_ABSORB_CACHE = {};
@@ -196,7 +200,15 @@ function VUHDO_getAbsorbOnUnit(aUnit)
 
 	local tCachedAt = VUHDO_ABSORB_CACHE_TIME[aUnit];
 	local tTtl = VUHDO_getAbsorbPollIntervalMs() * 0.001;
+	if (tTtl < 0.25) then
+		tTtl = 0.25;
+	end
+	-- Poll commits on the 50 ms OnUpdate bucket, so age is already past one
+	-- interval when the next layout runs. Expiring on that tick paints absorb
+	-- 0, and the unchanged poll does not redraw (#36).
+	tTtl = (tTtl * 2) + 0.25;
 	if (tCachedAt ~= nil and (GetTime() - tCachedAt) > tTtl) then
+		VUHDO_ABSORB_TTL_BLANKED[aUnit] = true;
 		return 0;
 	end
 
@@ -214,11 +226,16 @@ local function VUHDO_absorbUpdateGUIDs(...)
 	for tCnt = 1, select("#", ...) do
 		tUnit = VUHDO_RAID_GUIDS[select(tCnt, ...)];
 		if (tUnit ~= nil) then
-			VUHDO_ABSORB_CACHE[tUnit] = VUHDO_unitGetTotalAbsorbs(tUnit) or 0;
-			VUHDO_ABSORB_CACHE_TIME[tUnit] = GetTime();
-			VUHDO_ABSORB_ZERO_STREAK[tUnit] = 0;
-			VUHDO_ABSORB_ZERO_STREAK_AT[tUnit] = nil;
-			VUHDO_markAbsorbDirty(tUnit);
+			local tLive = VUHDO_unitGetTotalAbsorbs(tUnit) or 0;
+			-- Same -1 glitch as the native path: do not replace a live shield.
+			if (tLive >= 0) then
+				VUHDO_ABSORB_CACHE[tUnit] = tLive;
+				VUHDO_ABSORB_CACHE_TIME[tUnit] = GetTime();
+				VUHDO_ABSORB_ZERO_STREAK[tUnit] = 0;
+				VUHDO_ABSORB_ZERO_STREAK_AT[tUnit] = nil;
+				VUHDO_ABSORB_TTL_BLANKED[tUnit] = nil;
+				VUHDO_markAbsorbDirty(tUnit);
+			end
 		end
 	end
 end
@@ -229,6 +246,7 @@ function VUHDO_clearAbsorbCache()
 		VUHDO_ABSORB_CACHE[tUnit] = nil;
 	end
 	wipe(VUHDO_ABSORB_CACHE_TIME);
+	wipe(VUHDO_ABSORB_TTL_BLANKED);
 	wipe(VUHDO_ABSORB_ZERO_STREAK);
 	wipe(VUHDO_ABSORB_ZERO_STREAK_AT);
 	wipe(VUHDO_ABSORB_DIRTY);
@@ -261,6 +279,13 @@ function VUHDO_refreshAbsorbOnUnit(aUnit, anIsAuthoritative)
 	local tNow = GetTime();
 	local tIsPoll = (anIsAuthoritative == "poll");
 	local tIsAuth = (anIsAuthoritative == true) or tIsPoll;
+
+	-- Sirus UNIT_ABSORB_AMOUNT_CHANGED sometimes reports -1 while the shield
+	-- is unchanged. Keep the last good cache (#36). CACHE_TIME is left alone
+	-- so the display watchdog can drop a stuck value.
+	if (tLive < 0) then
+		return false;
+	end
 
 	if (tLive == 0 and tCached > 0) then
 		if (tIsPoll) then
@@ -303,6 +328,7 @@ function VUHDO_refreshAbsorbOnUnit(aUnit, anIsAuthoritative)
 
 	if (tLive ~= tCached) then
 		VUHDO_ABSORB_CACHE[aUnit] = tLive;
+		VUHDO_ABSORB_TTL_BLANKED[aUnit] = nil;
 		if (tLive > 0) then
 			VUHDO_ABSORB_CACHE_TIME[aUnit] = tNow;
 		else
@@ -315,6 +341,12 @@ function VUHDO_refreshAbsorbOnUnit(aUnit, anIsAuthoritative)
 	-- Keep TTL fresh while the shield is stable (no value change, no redraw).
 	if (tLive > 0) then
 		VUHDO_ABSORB_CACHE_TIME[aUnit] = tNow;
+		-- getAbsorb already painted 0 for this unit. Value did not change,
+		-- but the bar stays hidden unless something queues a layout.
+		if (VUHDO_ABSORB_TTL_BLANKED[aUnit]) then
+			VUHDO_ABSORB_TTL_BLANKED[aUnit] = nil;
+			VUHDO_markAbsorbDirty(aUnit);
+		end
 	end
 
 	return false;
@@ -340,6 +372,7 @@ function VUHDO_refreshAllAbsorbs()
 			local tHadAbsorb = (VUHDO_ABSORB_CACHE[tUnit] or 0) > 0;
 			VUHDO_ABSORB_CACHE[tUnit] = 0;
 			VUHDO_ABSORB_CACHE_TIME[tUnit] = nil;
+			VUHDO_ABSORB_TTL_BLANKED[tUnit] = nil;
 			VUHDO_ABSORB_ZERO_STREAK[tUnit] = 0;
 			VUHDO_ABSORB_ZERO_STREAK_AT[tUnit] = nil;
 			VUHDO_HEAL_ABSORB_CACHE[tUnit] = nil;
