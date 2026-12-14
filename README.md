@@ -3,8 +3,12 @@
 [![Release](https://img.shields.io/github/v/release/danilEl2/Vuhdo_Sirus.su?include_prereleases&label=release)](https://github.com/danilEl2/Vuhdo_Sirus.su/releases)
 [![WoW Sirus](https://img.shields.io/badge/WoW-3.3.5-blue)](https://sirus.su)
 [![branch](https://img.shields.io/badge/branch-dev-informational)](#)
+[![Discord](https://img.shields.io/badge/Discord-elefant9320-5865F2?logo=discord&logoColor=white)](#)
 
 Модификация VuhDo для Sirus.su: отображение поглощений на рейд-фреймах.
+
+> [!IMPORTANT]
+> **Ветка `dev`.** Если нашли баг — включите логирование (`/vd log`), воспроизведите проблему и пришлите лог в Discord **elefant9320** для разбора. Запись сохраняется в `VUHDO_DEBUG_LOG` (`WTF\Account\...\SavedVariables\VuhDo.lua` после `/reload` или выхода из игры); сразу посмотреть можно через `/vd log print`.
 
 ## Содержание
 
