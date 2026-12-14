@@ -10,6 +10,8 @@ local VUHDO_getIncHealOnUnit;
 local VUHDO_getOwnIncHealOnUnit;
 local VUHDO_getOthersIncHealOnUnit;
 local VUHDO_getAbsorbOnUnit;
+local VUHDO_refreshAbsorbOnUnit;
+local VUHDO_refreshHealAbsorbOnUnit;
 local VUHDO_getDiffColor;
 local VUHDO_isPanelVisible;
 local VUHDO_updateManaBars;
@@ -77,6 +79,8 @@ function VUHDO_customHealthInitBurst()
 	VUHDO_getOwnIncHealOnUnit = VUHDO_GLOBAL["VUHDO_getOwnIncHealOnUnit"];
 	VUHDO_getOthersIncHealOnUnit = VUHDO_GLOBAL["VUHDO_getOthersIncHealOnUnit"];
 	VUHDO_getAbsorbOnUnit = VUHDO_GLOBAL["VUHDO_getAbsorbOnUnit"];
+	VUHDO_refreshAbsorbOnUnit = VUHDO_GLOBAL["VUHDO_refreshAbsorbOnUnit"];
+	VUHDO_refreshHealAbsorbOnUnit = VUHDO_GLOBAL["VUHDO_refreshHealAbsorbOnUnit"];
 	VUHDO_getDiffColor = VUHDO_GLOBAL["VUHDO_getDiffColor"];
 	VUHDO_isPanelVisible = VUHDO_GLOBAL["VUHDO_isPanelVisible"];
 	VUHDO_updateManaBars = VUHDO_GLOBAL["VUHDO_updateManaBars"];
@@ -1566,6 +1570,13 @@ function VUHDO_customizeBarSize(aButton)
 		VUHDO_getHealthBar(aButton, 2):SetValue(0);
 	else
 		if (VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
+			-- Resize has no UNIT_HEALTH in front of it. One refresh, then cache (#16).
+			if (VUHDO_refreshAbsorbOnUnit ~= nil) then
+				VUHDO_refreshAbsorbOnUnit(tUnit);
+			end
+			if (VUHDO_refreshHealAbsorbOnUnit ~= nil) then
+				VUHDO_refreshHealAbsorbOnUnit(tUnit);
+			end
 			tLayout = VUHDO_computeHealBarLayout(tInfo, tUnit,
 				VUHDO_getOwnIncHealOnUnit(tInfo["name"]), VUHDO_getOthersIncHealOnUnit(tInfo["name"]));
 			if (tLayout ~= nil) then

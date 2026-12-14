@@ -36,6 +36,7 @@ local VUHDO_updateBouquetsForEvent;
 local VUHDO_getUnitZoneName;
 local VUHDO_updateClusterHighlights;
 local VUHDO_refreshAbsorbOnUnit;
+local VUHDO_refreshHealAbsorbOnUnit;
 local VUHDO_peacemakerGroupHeal;
 
 local GetTime = GetTime;
@@ -87,6 +88,7 @@ local function VUHDO_eventHandlerInitBurst()
 	VUHDO_getUnitZoneName = VUHDO_GLOBAL["VUHDO_getUnitZoneName"];
 	VUHDO_updateClusterHighlights = VUHDO_GLOBAL["VUHDO_updateClusterHighlights"];
 	VUHDO_refreshAbsorbOnUnit = VUHDO_GLOBAL["VUHDO_refreshAbsorbOnUnit"];
+	VUHDO_refreshHealAbsorbOnUnit = VUHDO_GLOBAL["VUHDO_refreshHealAbsorbOnUnit"];
 	VUHDO_peacemakerGroupHeal = VUHDO_GLOBAL["VUHDO_peacemakerGroupHeal"];
 
 	sRangeSpell = VUHDO_CONFIG["RANGE_SPELL"] or "*foo*";
@@ -429,6 +431,9 @@ function VUHDO_OnEvent(anInstance, anEvent, anArg1, anArg2, anArg3, anArg4, _, a
 			if (VUHDO_CONFIG and VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
 				VUHDO_refreshAbsorbOnUnit(anArg1);
 			end
+			if (VUHDO_refreshHealAbsorbOnUnit ~= nil) then
+				VUHDO_refreshHealAbsorbOnUnit(anArg1);
+			end
 		end
 	elseif ("UNIT_ABSORB_AMOUNT_CHANGED" == anEvent) then
 		-- First delivery proves the server emits the event.
@@ -455,6 +460,9 @@ function VUHDO_OnEvent(anInstance, anEvent, anArg1, anArg2, anArg3, anArg4, _, a
 			-- Soft-refresh before health paint so abs layout sees updated cache (#5).
 			if (VUHDO_CONFIG and VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
 				VUHDO_refreshAbsorbOnUnit(anArg1);
+			end
+			if (VUHDO_refreshHealAbsorbOnUnit ~= nil) then
+				VUHDO_refreshHealAbsorbOnUnit(anArg1);
 			end
 			VUHDO_updateHealth(anArg1, 2); -- VUHDO_UPDATE_HEALTH
 		end
@@ -487,6 +495,9 @@ function VUHDO_OnEvent(anInstance, anEvent, anArg1, anArg2, anArg3, anArg4, _, a
 			-- Soft refresh before max-HP paint (same order as UNIT_HEALTH / #5).
 			if (VUHDO_CONFIG and VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
 				VUHDO_refreshAbsorbOnUnit(anArg1);
+			end
+			if (VUHDO_refreshHealAbsorbOnUnit ~= nil) then
+				VUHDO_refreshHealAbsorbOnUnit(anArg1);
 			end
 			VUHDO_updateHealth(anArg1, VUHDO_UPDATE_HEALTH_MAX);
 		end
@@ -599,6 +610,9 @@ function VUHDO_OnEvent(anInstance, anEvent, anArg1, anArg2, anArg3, anArg4, _, a
 			VUHDO_playerTalentUpdate();
 		end
 	elseif ("UNIT_HEAL_ABSORB_AMOUNT_CHANGED" == anEvent) then
+		if (VUHDO_refreshHealAbsorbOnUnit ~= nil) then
+			VUHDO_refreshHealAbsorbOnUnit(anArg1);
+		end
 		if (VUHDO_CONFIG and VUHDO_CONFIG["ABSORB_SHOW_HEAL_ABSORB"]
 				and (VUHDO_RAID or tEmptyRaid)[anArg1] ~= nil
 				and VUHDO_updateHealthBarsFor ~= nil) then

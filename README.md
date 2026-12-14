@@ -37,7 +37,7 @@
 
 ## Установка
 
-1. Скачайте архив из [Releases](https://github.com/danilEl2/Vuhdo_Sirus.su/releases) (тег **`v2.23.10`** или новее).
+1. Скачайте архив из [Releases](https://github.com/danilEl2/Vuhdo_Sirus.su/releases) (тег **`v2.23.11`** или новее).
 2. Распакуйте папки `VuhDo` и `VuhDoOptions` в `World of Warcraft\Interface\AddOns\`.
 3. Если установлен другой VuhDo — удалите или переименуйте его папки.
 4. Перезагрузите интерфейс: `/reload`.
@@ -72,17 +72,24 @@
 
 ## История изменений
 
+### v2.23.11 (stable)
+
+- Исправлено: полоса щита и текст жизни читают кэш поглощения. `UnitGetTotalAbsorbs` вызывается из refresh по событию, poll и ресайзу, а не на каждом layout (#16)
+- Исправлено: heal-absorb при включённой опции тоже берётся из кэша (событие, здоровье, аура, poll)
+- Исправлено: BuffWatch тотемов больше не вычитает текущее время второй раз. Таймер и порог ребафа считаются от длительности тотема
+- Исправлено: `VUHDO_VERSION` совпадает с TOC (`2.23.11`)
+
 ### v2.23.10 (stable)
 
 - Добавлено: безопасный hide Blizzard frames (hidden parent + defer combat) (#30)
 - Добавлено: debounce смены талантов через `C_Talent` / `PLAYER_TALENT_UPDATE_EX` (#31)
 - Добавлено: single-pass aura scan в BuffWatch (#32)
-- Добавлено: опциональный heal-absorb бар (`ABSORB_SHOW_HEAL_ABSORB`, feature-detect) (#19)
+- Добавлено: опциональный heal-absorb бар (`ABSORB_SHOW_HEAL_ABSORB`, feature-detect, по умолчанию выкл.) (#19)
 - Добавлено: nil-safe class colors для неизвестных классов Sirus (#33)
-- Добавлено: Smart Cast buff только на full HP (`SMARTCAST_BUFF_FULL_HP`, default off) (#34)
+- Добавлено: Smart Cast buff только на full HP (`SMARTCAST_BUFF_FULL_HP`, по умолчанию выкл.) (#34)
 - Добавлено: `IsItemInRange` fallback в range-check (#20)
-- Добавлено: debuff warn только in-range (`DEBUFF_WARN_RANGE_ONLY`, default off) (#21)
-- Добавлено: Sirus healer presets UI (Tools → Profiles) — догон незакоммиченного #28
+- Добавлено: debuff warn только in-range (`DEBUFF_WARN_RANGE_ONLY`, по умолчанию выкл.) (#21)
+- Добавлено: Sirus healer presets UI (Tools → Profiles)
 
 ### v2.23.9 (stable)
 

@@ -703,6 +703,8 @@ local tGoodTarget;
 local tLowestRest;
 local tLowestUnit;
 local tTotemNum, tTotemFound, tStart;
+local tDuration;
+local tRestIsRemaining;
 local tNow;
 local tInRange;
 local tCount;
@@ -752,15 +754,23 @@ local function VUHDO_getMissingBuffs(someBuffVariants, someUnits, aCategSpec)
 				tinsert(tOorGroup, tUnit);
 			end
 
+			tRestIsRemaining = false;
 			if (7 == tMaxVariant[2]) then -- VUHDO_BUFF_TARGET_TOTEM
 			  tRest = 0;
+				tCount = 0;
+				tTexture = nil;
 				for tTotemNum = 1, 4 do
 					_, tName, tStart, tDuration, tTexture = GetTotemInfo(tTotemNum);
 					if (tTexture == VUHDO_BUFFS[tMaxVariant[1]]["icon"]) then
-						tRest = tDuration - (tNow - tStart);
+						-- GetTotemInfo: startTime + duration. Remaining is already seconds.
+						tDuration = tDuration or 0;
+						tRest = tDuration - (tNow - (tStart or tNow));
 						if (tRest < 0) then
 							tRest = 0;
 						end
+						-- Rebuff percent uses duration, not the absolute startTime.
+						tStart = tDuration;
+						tRestIsRemaining = true;
 						break;
 					else
 						tTexture = nil;
@@ -793,8 +803,12 @@ local function VUHDO_getMissingBuffs(someBuffVariants, someUnits, aCategSpec)
 
 				if (tRest == nil) then
 					tRest = 0;
-				else
+				elseif (not tRestIsRemaining) then
+					-- UnitBuff stores expirationTime. Totems already hold remaining.
 					tRest = tRest - tNow;
+				end
+				if (tRest < 0) then
+					tRest = 0;
 				end
 				tCount = tCount or 0
 
@@ -802,7 +816,7 @@ local function VUHDO_getMissingBuffs(someBuffVariants, someUnits, aCategSpec)
 					tMaxCount = tCount;
 				end
 
-				if ((tRest < sRebuffSecs or tRest / tStart < sRebuffPerc) and tRest > 0) then
+				if (tRest > 0 and (tRest < sRebuffSecs or (tStart > 0 and tRest / tStart < sRebuffPerc))) then
 					tinsert(tLowGroup, tUnit);
 				else
 					tinsert(tOkayGroup, tUnit);
