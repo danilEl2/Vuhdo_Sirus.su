@@ -6,7 +6,7 @@
 
       <Frame name="$parentSmartCastPanel" inherits="VuhDoPanelTemplate">
         <Size>
-          <AbsDimension x="130" y="226" />
+          <AbsDimension x="160" y="226" />
         </Size>
         <Anchors>
           <Anchor point="TOPLEFT">
@@ -65,6 +65,9 @@
           </CheckButton>
 
           <CheckButton name="$parentBuffFullHpCheckButton" text="VUHDO_I18N_SMARTCAST_BUFF_FULL_HP" inherits="VuhDoCheckButtonTemplate">
+            <Size>
+              <AbsDimension x="130" y="32" />
+            </Size>
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>

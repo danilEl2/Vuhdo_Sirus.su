@@ -15,7 +15,7 @@
 
       <Frame name="$parentTexturePanel" inherits="VuhDoPanelTemplate">
         <Size>
-          <AbsDimension x="351" y="89" />
+          <AbsDimension x="351" y="112" />
         </Size>
         <Anchors>
           <Anchor point="TOPLEFT">
@@ -81,12 +81,12 @@
 
           <Frame name="$parentTextureSlider" inherits="VuhDoHSliderTemplate">
             <Size>
-              <AbsDimension x="320" y="50" />
+              <AbsDimension x="320" y="32" />
             </Size>
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="13" y="-45" />
+                  <AbsDimension x="13" y="-76" />
                 </Offset>
               </Anchor>
             </Anchors>

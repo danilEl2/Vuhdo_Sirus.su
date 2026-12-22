@@ -1036,6 +1036,14 @@ local function VUHDO_computeHealBarLayout(anInfo, aUnit, aMyInc, aOtherInc)
 		tHealBarLayout["healAbsorbStartPct"] = max(0, tHealBarLayout["healthPct"] - 100 * tHealAbs / tMax);
 	end
 
+	if (VUHDO_DEBUG_DECISION) then
+		local tOverlayRight = 0;
+		if (tHealBarLayout["hasAbsorb"] and tAbsorbStart >= tMax) then
+			tOverlayRight = 1;
+		end
+		VUHDO_debugLogLayout(aUnit, tHealBarLayout, tHealth, tMax, tEffectiveInc, tOverlayRight);
+	end
+
 	return tHealBarLayout;
 end
 

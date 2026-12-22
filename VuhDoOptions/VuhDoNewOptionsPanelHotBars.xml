@@ -365,7 +365,7 @@
 
       <Frame name="$parentHotOrderPanel" inherits="VuhDoPanelTemplate">
         <Size>
-          <AbsDimension x="270" y="155" />
+          <AbsDimension x="270" y="220" />
         </Size>
         <Anchors>
           <Anchor point="TOPLEFT">
@@ -397,12 +397,12 @@
 
           <Button name="$parentSlot3ComboBox" inherits="VuhDoEditComboBoxTemplate">
             <Size>
-              <AbsDimension x="187" y="32" />
+              <AbsDimension x="172" y="32" />
             </Size>
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="13" y="-134" />
+                  <AbsDimension x="13" y="-176" />
                 </Offset>
               </Anchor>
             </Anchors>
@@ -419,12 +419,12 @@
 
           <Button name="$parentSlot2ComboBox" inherits="VuhDoEditComboBoxTemplate">
             <Size>
-              <AbsDimension x="187" y="32" />
+              <AbsDimension x="172" y="32" />
             </Size>
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="13" y="-98" />
+                  <AbsDimension x="13" y="-118" />
                 </Offset>
               </Anchor>
             </Anchors>
@@ -441,7 +441,7 @@
 
           <Button name="$parentSlot1ComboBox" inherits="VuhDoEditComboBoxTemplate">
             <Size>
-              <AbsDimension x="187" y="32" />
+              <AbsDimension x="172" y="32" />
             </Size>
             <Anchors>
               <Anchor point="TOPLEFT">
@@ -468,7 +468,7 @@
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="20" y="-104" />
+                  <AbsDimension x="20" y="-154" />
                 </Offset>
               </Anchor>
             </Anchors>
@@ -487,7 +487,7 @@
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="20" y="-68" />
+                  <AbsDimension x="20" y="-96" />
                 </Offset>
               </Anchor>
             </Anchors>
@@ -520,12 +520,12 @@
 
           <Frame name="$parentMineLabel" inherits="VuhDoLabelFrameTemplate">
             <Size>
-              <AbsDimension x="152" y="18" />
+              <AbsDimension x="44" y="18" />
             </Size>
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="180" y="-20" />
+                  <AbsDimension x="184" y="-20" />
                 </Offset>
               </Anchor>
             </Anchors>
@@ -539,12 +539,12 @@
 
           <Frame name="$parentOthersLabel" inherits="VuhDoLabelFrameTemplate">
             <Size>
-              <AbsDimension x="152" y="18" />
+              <AbsDimension x="44" y="18" />
             </Size>
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="225" y="-20" />
+                  <AbsDimension x="224" y="-20" />
                 </Offset>
               </Anchor>
             </Anchors>
@@ -590,7 +590,7 @@
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="190" y="-74" />
+                  <AbsDimension x="190" y="-94" />
                 </Offset>
               </Anchor>
             </Anchors>
@@ -605,7 +605,7 @@
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="230" y="-74" />
+                  <AbsDimension x="230" y="-94" />
                 </Offset>
               </Anchor>
             </Anchors>
@@ -620,7 +620,7 @@
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="190" y="-110" />
+                  <AbsDimension x="190" y="-152" />
                 </Offset>
               </Anchor>
             </Anchors>
@@ -635,7 +635,7 @@
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="230" y="-110" />
+                  <AbsDimension x="230" y="-152" />
                 </Offset>
               </Anchor>
             </Anchors>
@@ -671,7 +671,7 @@
 		        <Anchors>
 		          <Anchor point="TOPLEFT" relativePoint="TOPLEFT">
 		            <Offset>
-		              <AbsDimension x="190" y="-81" />
+		              <AbsDimension x="190" y="-101" />
 		            </Offset>
 		          </Anchor>
 		        </Anchors>
@@ -689,7 +689,7 @@
 		        <Anchors>
 		          <Anchor point="TOPLEFT" relativePoint="TOPLEFT">
 		            <Offset>
-		              <AbsDimension x="190" y="-117" />
+		              <AbsDimension x="190" y="-159" />
 		            </Offset>
 		          </Anchor>
 		        </Anchors>

@@ -68,7 +68,7 @@
 
           <Frame name="$parentIgnoreLabel" inherits="VuhDoLabelFrameTemplate">
             <Size>
-              <AbsDimension x="225" y="18" />
+              <AbsDimension x="90" y="18" />
             </Size>
             <Anchors>
               <Anchor point="TOPLEFT">
@@ -278,7 +278,7 @@
 
       <Frame name="$parentSoundPanel" inherits="VuhDoPanelTemplate">
         <Size>
-          <AbsDimension x="351" y="89" />
+          <AbsDimension x="351" y="114" />
         </Size>
         <Anchors>
           <Anchor point="TOPLEFT">
@@ -329,12 +329,12 @@
 
           <Frame name="$parentSoundSlider" inherits="VuhDoHSliderTemplate">
             <Size>
-              <AbsDimension x="320" y="50" />
+              <AbsDimension x="320" y="32" />
             </Size>
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="13" y="-45" />
+                  <AbsDimension x="13" y="-78" />
                 </Offset>
               </Anchor>
             </Anchors>

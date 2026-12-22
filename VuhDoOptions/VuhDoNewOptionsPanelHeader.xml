@@ -102,7 +102,7 @@
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="37" y="-102" />
+                  <AbsDimension x="37" y="-78" />
                 </Offset>
               </Anchor>
             </Anchors>

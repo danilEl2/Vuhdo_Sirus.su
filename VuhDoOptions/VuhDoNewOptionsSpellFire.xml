@@ -6,7 +6,7 @@
 		<Frames>
 			<Frame name="$parentStorePanel" inherits="VuhDoPanelTemplate">
 				<Size>
-					<AbsDimension x="320" y="167" />
+					<AbsDimension x="320" y="180" />
 				</Size>
 				<Anchors>
 					<Anchor point="TOPLEFT">
@@ -23,7 +23,7 @@
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="210" y="-127" />
+									<AbsDimension x="210" y="-140" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -36,12 +36,12 @@
 
 					<EditBox name="$parentSaveAsEditBox" inherits="VuhDoEditBoxTemplate">
 						<Size>
-							<AbsDimension x="170" y="32" />
+							<AbsDimension x="95" y="32" />
 						</Size>
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="17" y="-115" />
+									<AbsDimension x="12" y="-140" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -55,12 +55,12 @@
 
 					<Button name="$parentLayoutCombo" inherits="VuhDoComboBoxTemplate">
 						<Size>
-							<AbsDimension x="200" y="32" />
+							<AbsDimension x="175" y="32" />
 						</Size>
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="23" y="-45" />
+									<AbsDimension x="13" y="-100" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -80,12 +80,12 @@
 
 					<CheckButton name="$parentSpec2CheckButton" text="VUHDO_I18N_SPEC_2" inherits="VuhDoCheckButtonTemplate">
 						<Size>
-							<AbsDimension x="80" y="32" />
+							<AbsDimension x="90" y="32" />
 						</Size>
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="105" y="-70" />
+									<AbsDimension x="108" y="-50" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -104,12 +104,12 @@
 
 					<CheckButton name="$parentSpec1CheckButton" text="VUHDO_I18N_SPEC_1" inherits="VuhDoCheckButtonTemplate">
 						<Size>
-							<AbsDimension x="80" y="32" />
+							<AbsDimension x="90" y="32" />
 						</Size>
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="13" y="-70" />
+									<AbsDimension x="13" y="-50" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -128,12 +128,12 @@
 
 					<CheckButton name="$parentSpec3CheckButton" text="VUHDO_I18N_SPEC_3" inherits="VuhDoCheckButtonTemplate">
 						<Size>
-							<AbsDimension x="80" y="32" />
+							<AbsDimension x="100" y="32" />
 						</Size>
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="197" y="-70" />
+									<AbsDimension x="203" y="-50" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -152,12 +152,12 @@
 
 					<Button name="$parentDeleteButton" text="VUHDO_I18N_DELETE" inherits="VuhDoButtonTemplate">
 						<Size>
-							<AbsDimension x="100" y="32" />
+							<AbsDimension x="88" y="32" />
 						</Size>
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="210" y="-89" />
+									<AbsDimension x="114" y="-140" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -170,12 +170,12 @@
 
 					<Button name="$parentApplyButton" text="VUHDO_I18N_APPLY" inherits="VuhDoButtonTemplate">
 						<Size>
-							<AbsDimension x="100" y="32" />
+							<AbsDimension x="105" y="32" />
 						</Size>
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="210" y="-51" />
+									<AbsDimension x="200" y="-100" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -479,7 +479,7 @@
 
 					<Frame name="$parentAutoTriggerLabel" inherits="VuhDoLabelFrameTemplate">
 						<Size>
-							<AbsDimension x="223" y="18" />
+							<AbsDimension x="100" y="18" />
 						</Size>
 						<Anchors>
 							<Anchor point="TOPLEFT">

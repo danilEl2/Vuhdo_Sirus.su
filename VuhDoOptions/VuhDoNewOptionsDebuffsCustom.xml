@@ -7,7 +7,7 @@
 
       <Frame name="$parentDefaultsPanel" inherits="VuhDoPanelTemplate">
         <Size>
-          <AbsDimension x="240" y="220" />
+          <AbsDimension x="240" y="240" />
         </Size>
         <Anchors>
           <Anchor point="TOPLEFT">
@@ -219,7 +219,7 @@
         <Anchors>
           <Anchor point="TOPLEFT">
             <Offset>
-              <AbsDimension x="20" y="-245" />
+              <AbsDimension x="20" y="-268" />
             </Offset>
           </Anchor>
         </Anchors>
@@ -622,7 +622,7 @@
             <Anchors>
               <Anchor point="TOPLEFT">
                 <Offset>
-                  <AbsDimension x="18" y="-220" />
+                  <AbsDimension x="18" y="-236" />
                 </Offset>
               </Anchor>
             </Anchors>

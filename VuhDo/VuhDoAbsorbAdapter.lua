@@ -6,6 +6,7 @@ local UnitGUID = UnitGUID;
 local GetTime = GetTime;
 local pairs = pairs;
 local wipe = table.wipe;
+local format = string.format;
 
 local LibAbsorb = LibStub("SpecializedAbsorbs-1.0", true);
 
@@ -42,6 +43,18 @@ local VUHDO_ABSORB_DIRTY_FLUSH = {};
 local VUHDO_ABSORB_AUTH_REREAD = {};
 local VUHDO_ABSORB_AUTH_REREAD_PENDING = false;
 local VUHDO_ABSORB_AUTH_REREAD_SEC = 0.08;
+-- Poll-skip lines are once per streak. The poll summary still counts every cycle.
+local sPollSkipOnce = { };
+local sPollN = 0;
+local sPollWrote = 0;
+local sPollSkip = 0;
+
+function VUHDO_absorbDebugReset()
+	wipe(sPollSkipOnce);
+	sPollN = 0;
+	sPollWrote = 0;
+	sPollSkip = 0;
+end
 
 function VUHDO_absorbAdapterInitBurst()
 	VUHDO_CONFIG = VUHDO_GLOBAL["VUHDO_CONFIG"];
@@ -117,6 +130,11 @@ function VUHDO_scheduleAbsorbAuthReread(aUnit)
 
 	if (VUHDO_ABSORB_AUTH_REREAD[aUnit] == nil) then
 		VUHDO_ABSORB_AUTH_REREAD[aUnit] = GetTime() + VUHDO_ABSORB_AUTH_REREAD_SEC;
+		if (VUHDO_DEBUG_DECISION) then
+			VUHDO_debugLogDecision("absorb.reread", format("unit=%s op=queued in=%.2f", aUnit, VUHDO_ABSORB_AUTH_REREAD_SEC));
+		end
+	elseif (VUHDO_DEBUG_DECISION) then
+		VUHDO_debugLogDecision("absorb.reread", format("unit=%s op=kept", aUnit));
 	end
 	VUHDO_ABSORB_AUTH_REREAD_PENDING = true;
 end
@@ -136,14 +154,20 @@ function VUHDO_flushAbsorbAuthReread()
 			VUHDO_ABSORB_AUTH_REREAD[tUnit] = nil;
 			if (VUHDO_RAID ~= nil and VUHDO_RAID[tUnit] ~= nil
 					and VUHDO_CONFIG ~= nil and VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
-				-- false = soft. Authoritative true would write live 0 at once
-				-- and skip the 0.25 s confirm that health/aura/poll use (#26).
-				tChanged = VUHDO_refreshAbsorbOnUnit(tUnit, false);
+				-- "reread" keeps the soft zero rules. Authoritative true would write
+				-- live 0 at once and skip the 0.25 s confirm health/aura/poll use (#26).
+				tChanged = VUHDO_refreshAbsorbOnUnit(tUnit, "reread");
 				if (tChanged) then
 					VUHDO_clearAbsorbDirtyUnit(tUnit);
 					if (VUHDO_updateHealthBarsFor ~= nil) then
+						if (VUHDO_DEBUG_DECISION) then
+							VUHDO_debugLogDecision("absorb.paint", format("unit=%s src=reread changed=1", tUnit));
+						end
 						VUHDO_updateHealthBarsFor(tUnit, 9); -- VUHDO_UPDATE_INC
 					end
+				end
+				if (VUHDO_DEBUG_DECISION) then
+					VUHDO_debugLogDecision("absorb.reread", format("unit=%s op=fire changed=%d", tUnit, tChanged and 1 or 0));
 				end
 			end
 		else
@@ -173,6 +197,25 @@ function VUHDO_flushAbsorbDirty()
 	end
 
 	local tUnit;
+	if (VUHDO_DEBUG_DECISION) then
+		local tList = { };
+		local tN = 0;
+		local tShown = 0;
+		for tUnit in pairs(tFlush) do
+			tN = tN + 1;
+			if (tShown < 40) then
+				tShown = tShown + 1;
+				tList[tShown] = tUnit;
+			end
+		end
+		if (tN > 0) then
+			local tUnits = table.concat(tList, "+");
+			if (tN > 40) then
+				tUnits = tUnits .. "+";
+			end
+			VUHDO_debugLogDecision("absorb.flush", format("n=%d units=%s", tN, tUnits));
+		end
+	end
 	for tUnit in pairs(tFlush) do
 		VUHDO_updateHealthBarsFor(tUnit, 9); -- VUHDO_UPDATE_INC
 	end
@@ -204,11 +247,17 @@ function VUHDO_getAbsorbOnUnit(aUnit)
 		tTtl = 0.25;
 	end
 	-- Poll commits on the 50 ms OnUpdate bucket, so age is already past one
-	-- interval when the next layout runs. Expiring on that tick paints absorb
-	-- 0, and the unchanged poll does not redraw (#36).
+	-- interval when the next layout runs (Karazhan log: age 0.50–0.55 at
+	-- ttlMs=500, then poll 10 ms later with wrote=0). Expiring on that tick
+	-- paints absorb 0 and the unchanged poll does not redraw — the bar stays
+	-- gone until the next health/absorb event (~0.5 s). Watchdog is two
+	-- polls plus a hitch, not the poll period itself.
 	tTtl = (tTtl * 2) + 0.25;
 	if (tCachedAt ~= nil and (GetTime() - tCachedAt) > tTtl) then
 		VUHDO_ABSORB_TTL_BLANKED[aUnit] = true;
+		if (VUHDO_DEBUG_DECISION) then
+			VUHDO_debugLogAbsorbTtl(aUnit, tCached, GetTime() - tCachedAt);
+		end
 		return 0;
 	end
 
@@ -229,6 +278,13 @@ local function VUHDO_absorbUpdateGUIDs(...)
 			local tLive = VUHDO_unitGetTotalAbsorbs(tUnit) or 0;
 			-- Same -1 glitch as the native path: do not replace a live shield.
 			if (tLive >= 0) then
+				local tOld = VUHDO_ABSORB_CACHE[tUnit] or 0;
+				if (VUHDO_DEBUG_DECISION and tLive ~= tOld) then
+					VUHDO_debugLogDecision("absorb.refresh", format("unit=%s old=%d new=%d src=lib streak=0", tUnit, tOld, tLive));
+					if (VUHDO_debugLogAbsorbTtlClear ~= nil) then
+						VUHDO_debugLogAbsorbTtlClear(tUnit);
+					end
+				end
 				VUHDO_ABSORB_CACHE[tUnit] = tLive;
 				VUHDO_ABSORB_CACHE_TIME[tUnit] = GetTime();
 				VUHDO_ABSORB_ZERO_STREAK[tUnit] = 0;
@@ -255,15 +311,19 @@ function VUHDO_clearAbsorbCache()
 	wipe(VUHDO_HEAL_ABSORB_CACHE);
 	VUHDO_ABSORB_DIRTY_PENDING = false;
 	VUHDO_ABSORB_AUTH_REREAD_PENDING = false;
+	if (VUHDO_DEBUG_DECISION and VUHDO_debugLogResetUnits ~= nil) then
+		VUHDO_debugLogResetUnits();
+	end
 end
 
 --
 -- anIsAuthoritative:
---   true   — UNIT_ABSORB_AMOUNT_CHANGED: trust live 0 immediately
---   "poll" — periodic refresh: live 0 is NOT trusted while CACHE_TIME is inside
---            ZERO_CONFIRM_SEC (avoids accepting an API flicker on the poll tick)
---   false  — soft (health/max/aura): streak + confirm; soft-hold refreshes
---            CACHE_TIME so TTL / poll do not wipe during the confirm window
+--   true     — UNIT_ABSORB_AMOUNT_CHANGED: trust live 0 immediately
+--   "poll"   — periodic refresh: live 0 is NOT trusted while CACHE_TIME is inside
+--              ZERO_CONFIRM_SEC (avoids accepting an API flicker on the poll tick)
+--   "reread" — delayed soft re-read. Same zero rules as health/aura.
+--   false    — soft (health/max/aura): streak + confirm; soft-hold refreshes
+--              CACHE_TIME so TTL / poll do not wipe during the confirm window
 function VUHDO_refreshAbsorbOnUnit(aUnit, anIsAuthoritative)
 	if (VUHDO_CONFIG == nil or VUHDO_CONFIG["SHOW_ABSORBS"] == false or aUnit == nil) then
 		return false;
@@ -279,11 +339,25 @@ function VUHDO_refreshAbsorbOnUnit(aUnit, anIsAuthoritative)
 	local tNow = GetTime();
 	local tIsPoll = (anIsAuthoritative == "poll");
 	local tIsAuth = (anIsAuthoritative == true) or tIsPoll;
+	local tSrc = "soft";
+	local tHoldAge = nil;
+	local tLogStreak = VUHDO_ABSORB_ZERO_STREAK[aUnit] or 0;
+	if (anIsAuthoritative == true) then
+		tSrc = "auth";
+	elseif (tIsPoll) then
+		tSrc = "poll";
+	elseif (anIsAuthoritative == "reread") then
+		tSrc = "reread";
+	end
 
 	-- Sirus UNIT_ABSORB_AMOUNT_CHANGED sometimes reports -1 while the shield
-	-- is unchanged. Keep the last good cache (#36). CACHE_TIME is left alone
-	-- so the display watchdog can drop a stuck value.
+	-- is unchanged (raid3: 2323 → -1 → 2323, bar width 0 for 0.14–0.88 s).
+	-- Keep the last good cache. A later 0/positive read still applies.
+	-- CACHE_TIME is left alone so the display watchdog can drop a stuck value.
 	if (tLive < 0) then
+		if (VUHDO_DEBUG_DECISION) then
+			VUHDO_debugLogDecision("absorb.refresh", format("unit=%s old=%d new=%d src=%s streak=%d ignored=1", aUnit, tCached, tLive, tSrc, tLogStreak));
+		end
 		return false;
 	end
 
@@ -292,6 +366,13 @@ function VUHDO_refreshAbsorbOnUnit(aUnit, anIsAuthoritative)
 			local tCachedAt = VUHDO_ABSORB_CACHE_TIME[aUnit];
 			if (tCachedAt ~= nil and (tNow - tCachedAt) < VUHDO_ABSORB_ZERO_CONFIRM_SEC) then
 				-- Fresh positive / soft-hold: poll zero may be flicker.
+				if (VUHDO_DEBUG_DECISION) then
+					sPollSkip = sPollSkip + 1;
+					if (not sPollSkipOnce[aUnit]) then
+						sPollSkipOnce[aUnit] = true;
+						VUHDO_debugLogDecision("absorb.pollSkip", format("unit=%s old=%d age=%.2f", aUnit, tCached, tNow - tCachedAt));
+					end
+				end
 				return false;
 			end
 			VUHDO_ABSORB_ZERO_STREAK[aUnit] = 0;
@@ -308,6 +389,9 @@ function VUHDO_refreshAbsorbOnUnit(aUnit, anIsAuthoritative)
 				VUHDO_ABSORB_ZERO_STREAK[aUnit] = 1;
 				VUHDO_ABSORB_ZERO_STREAK_AT[aUnit] = tNow;
 				VUHDO_ABSORB_CACHE_TIME[aUnit] = tNow;
+				if (VUHDO_DEBUG_DECISION) then
+					VUHDO_debugLogDecision("absorb.hold", format("unit=%s old=%d src=%s streak=1", aUnit, tCached, tSrc));
+				end
 				return false;
 			end
 
@@ -317,6 +401,7 @@ function VUHDO_refreshAbsorbOnUnit(aUnit, anIsAuthoritative)
 				return false;
 			end
 
+			tHoldAge = tNow - tFirstAt;
 			VUHDO_ABSORB_ZERO_STREAK[aUnit] = 0;
 			VUHDO_ABSORB_ZERO_STREAK_AT[aUnit] = nil;
 			tIsAuth = true;
@@ -327,6 +412,20 @@ function VUHDO_refreshAbsorbOnUnit(aUnit, anIsAuthoritative)
 	end
 
 	if (tLive ~= tCached) then
+		if (VUHDO_DEBUG_DECISION) then
+			local tMsg = format("unit=%s old=%d new=%d src=%s streak=%d", aUnit, tCached, tLive, tSrc, tLogStreak);
+			if (tHoldAge ~= nil) then
+				tMsg = tMsg .. format(" held=1 age=%.2f", tHoldAge);
+			end
+			VUHDO_debugLogDecision("absorb.refresh", tMsg);
+			if (VUHDO_debugLogAbsorbTtlClear ~= nil) then
+				VUHDO_debugLogAbsorbTtlClear(aUnit);
+			end
+			if (tIsPoll) then
+				sPollWrote = sPollWrote + 1;
+				sPollSkipOnce[aUnit] = nil;
+			end
+		end
 		VUHDO_ABSORB_CACHE[aUnit] = tLive;
 		VUHDO_ABSORB_TTL_BLANKED[aUnit] = nil;
 		if (tLive > 0) then
@@ -341,12 +440,21 @@ function VUHDO_refreshAbsorbOnUnit(aUnit, anIsAuthoritative)
 	-- Keep TTL fresh while the shield is stable (no value change, no redraw).
 	if (tLive > 0) then
 		VUHDO_ABSORB_CACHE_TIME[aUnit] = tNow;
+		if (VUHDO_DEBUG_DECISION and VUHDO_debugLogAbsorbTtlClear ~= nil) then
+			VUHDO_debugLogAbsorbTtlClear(aUnit);
+		end
 		-- getAbsorb already painted 0 for this unit. Value did not change,
-		-- but the bar stays hidden unless something queues a layout.
+		-- but the bar will stay hidden unless something queues a layout.
 		if (VUHDO_ABSORB_TTL_BLANKED[aUnit]) then
 			VUHDO_ABSORB_TTL_BLANKED[aUnit] = nil;
 			VUHDO_markAbsorbDirty(aUnit);
+			if (VUHDO_DEBUG_DECISION) then
+				VUHDO_debugLogDecision("absorb.ttl", format("unit=%s op=restore cached=%d", aUnit, tLive));
+			end
 		end
+	end
+	if (tIsPoll and VUHDO_DEBUG_DECISION) then
+		sPollSkipOnce[aUnit] = nil;
 	end
 
 	return false;
@@ -363,8 +471,17 @@ function VUHDO_refreshAllAbsorbs()
 		return;
 	end
 
+	if (VUHDO_DEBUG_DECISION) then
+		sPollN = 0;
+		sPollWrote = 0;
+		sPollSkip = 0;
+	end
+
 	for tUnit, tInfo in pairs(VUHDO_RAID) do
 		if (tInfo["connected"] and not tInfo["dead"]) then
+			if (VUHDO_DEBUG_DECISION) then
+				sPollN = sPollN + 1;
+			end
 			VUHDO_refreshAbsorbOnUnit(tUnit, "poll");
 			VUHDO_refreshHealAbsorbOnUnit(tUnit);
 		else
@@ -378,7 +495,24 @@ function VUHDO_refreshAllAbsorbs()
 			VUHDO_HEAL_ABSORB_CACHE[tUnit] = nil;
 			if (tHadAbsorb) then
 				VUHDO_markAbsorbDirty(tUnit);
+				if (VUHDO_DEBUG_DECISION) then
+					local tReason = "dead";
+					if (not tInfo["connected"]) then
+						tReason = "offline";
+					end
+					VUHDO_debugLogDecision("absorb.drop", format("unit=%s reason=%s", tUnit, tReason));
+				end
 			end
+		end
+	end
+
+	if (VUHDO_DEBUG_DECISION and sPollN > 0) then
+		local tSame = sPollN - sPollWrote - sPollSkip;
+		if (tSame < 0) then
+			tSame = 0;
+		end
+		if (VUHDO_DEBUG_TRACE or sPollWrote > 0 or sPollSkip > 0) then
+			VUHDO_debugLogDecision("absorb.poll", format("n=%d wrote=%d skip=%d same=%d", sPollN, sPollWrote, sPollSkip, tSame));
 		end
 	end
 
@@ -446,15 +580,24 @@ function VUHDO_setAbsorbEnabled()
 	end
 
 	if (VUHDO_debugLog ~= nil and VUHDO_debugLogIsEnabled ~= nil and VUHDO_debugLogIsEnabled()) then
-		local tShowAbs = "0";
-		local tNativeAbs = "0";
+		local tShowAbs = 0;
+		local tNativeAbs = 0;
+		local tHealOpt = 0;
+		local tTtl = VUHDO_getAbsorbPollIntervalMs();
 		if (VUHDO_CONFIG["SHOW_ABSORBS"] ~= false) then
-			tShowAbs = "1";
+			tShowAbs = 1;
 		end
 		if (VUHDO_isAbsorbsNative ~= nil and VUHDO_isAbsorbsNative()) then
-			tNativeAbs = "1";
+			tNativeAbs = 1;
 		end
-		VUHDO_debugLog("absorb", "show=" .. tShowAbs .. " native=" .. tNativeAbs);
+		if (VUHDO_CONFIG["ABSORB_SHOW_HEAL_ABSORB"]) then
+			tHealOpt = 1;
+		end
+		if (VUHDO_DEBUG_DECISION) then
+			VUHDO_debugLogDecision("config", format("show=%d native=%d ttlMs=%d healAbs=%d", tShowAbs, tNativeAbs, tTtl or 0, tHealOpt));
+		else
+			VUHDO_debugLog("absorb", "show=" .. tShowAbs .. " native=" .. tNativeAbs);
+		end
 	end
 
 	if (LibAbsorb == nil or VUHDO_isAbsorbsNative()) then
@@ -521,12 +664,16 @@ function VUHDO_refreshHealAbsorbOnUnit(aUnit)
 		return;
 	end
 
+	local tOld = VUHDO_HEAL_ABSORB_CACHE[aUnit] or 0;
 	local tFn = _G["UnitGetTotalHealAbsorbs"];
-	if (type(tFn) ~= "function") then
-		VUHDO_HEAL_ABSORB_CACHE[aUnit] = 0;
-		return;
+	local tNew = 0;
+	if (type(tFn) == "function") then
+		tNew = tFn(aUnit) or 0;
 	end
-	VUHDO_HEAL_ABSORB_CACHE[aUnit] = tFn(aUnit) or 0;
+	if (VUHDO_DEBUG_DECISION and tNew ~= tOld) then
+		VUHDO_debugLogDecision("healAbs", format("unit=%s old=%d new=%d", aUnit, tOld, tNew));
+	end
+	VUHDO_HEAL_ABSORB_CACHE[aUnit] = tNew;
 end
 
 --

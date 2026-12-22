@@ -1122,6 +1122,21 @@ function VUHDO_reloadRaidMembers()
 	-- new neighbor cannot inherit the previous player's shield until poll.
 	-- Skip refreshAllAbsorbs in Options demo — that would paint live API onto fake bars.
 	if (VUHDO_clearAbsorbCache ~= nil) then
+		if (VUHDO_DEBUG_DECISION and VUHDO_debugLogDecision ~= nil) then
+			local tUnits = 0;
+			local tRaidCount = 0;
+			local tUnitKey;
+			if (VUHDO_RAID ~= nil) then
+				for tUnitKey in pairs(VUHDO_RAID) do
+					tUnits = tUnits + 1;
+				end
+			end
+			if (GetNumRaidMembers ~= nil) then
+				tRaidCount = GetNumRaidMembers() or 0;
+			end
+			VUHDO_debugLogDecision("roster", "units=" .. tUnits .. " raid=" .. tRaidCount);
+			VUHDO_debugLogDecision("absorb.drop", "reason=roster");
+		end
 		VUHDO_clearAbsorbCache();
 		if (not VUHDO_isConfigDemoUsers() and VUHDO_refreshAllAbsorbs ~= nil) then
 			VUHDO_refreshAllAbsorbs();

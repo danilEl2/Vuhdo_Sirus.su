@@ -371,6 +371,9 @@ local function VUHDO_init()
 	VUHDO_initBuffs();
 	VUHDO_initDebuffs();
 	VUHDO_clearUndefinedModelEntries();
+	if (VUHDO_debugLogWriteSession ~= nil) then
+		VUHDO_debugLogWriteSession();
+	end
 	VUHDO_reloadUI();
 	VUHDO_getAutoProfile();
 	VUHDO_setLhcEnabled();
@@ -406,7 +409,8 @@ local function VUHDO_init()
 
 	VUHDO_timeReloadUI(3);
 
-	if (VUHDO_debugLog ~= nil and VUHDO_debugLogIsEnabled ~= nil and VUHDO_debugLogIsEnabled()) then
+	if (VUHDO_debugLog ~= nil and VUHDO_debugLogIsEnabled ~= nil and VUHDO_debugLogIsEnabled()
+			and not VUHDO_DEBUG_DECISION) then
 		local tProfile = "?";
 		local tShow = "0";
 		local tNative = "0";
@@ -421,11 +425,21 @@ local function VUHDO_init()
 		if (VUHDO_IS_NATIVE_ABSORBS) then
 			tNative = "1";
 		end
+		local tLogMode = "off";
+		if (VUHDO_debugLogGetMode ~= nil) then
+			local tModeNum = VUHDO_debugLogGetMode();
+			if (tModeNum == 2) then
+				tLogMode = "full";
+			elseif (tModeNum == 1) then
+				tLogMode = "normal";
+			end
+		end
 		VUHDO_debugLog("init", "v" .. (VUHDO_VERSION or "?")
 			.. " class=" .. (VUHDO_PLAYER_CLASS or "?")
 			.. " nativeAbsorbs=" .. tNative
 			.. " showAbsorbs=" .. tShow
-			.. " profile=" .. tProfile);
+			.. " profile=" .. tProfile
+			.. " logMode=" .. tLogMode);
 	end
 end
 
@@ -444,6 +458,13 @@ function VUHDO_OnEvent(anInstance, anEvent, anArg1, anArg2, anArg3, anArg4, _, a
 	--	local tDuration = GetTime();
 
 	VUHDO_EVENT_COUNT = VUHDO_EVENT_COUNT + 1;
+
+	if (VUHDO_debugLogEvent ~= nil) then
+		VUHDO_debugLogEvent(anEvent, anArg1, anArg2, anArg3, anArg4, anArg6, anArg9);
+	end
+	if (VUHDO_DEBUG_TRACE and VUHDO_debugLogTraceEvent ~= nil) then
+		VUHDO_debugLogTraceEvent(anEvent, anArg1);
+	end
 
 	if ("COMBAT_LOG_EVENT_UNFILTERED" == anEvent) then
 		if (VUHDO_VARIABLES_LOADED) then
@@ -464,7 +485,11 @@ function VUHDO_OnEvent(anInstance, anEvent, anArg1, anArg2, anArg3, anArg4, _, a
 		end
 	elseif ("UNIT_ABSORB_AMOUNT_CHANGED" == anEvent) then
 		-- First delivery proves the server emits the event.
+		local tHadAbsorbEvent = VUHDO_HAS_ABSORB_EVENT;
 		VUHDO_HAS_ABSORB_EVENT = true;
+		if (not tHadAbsorbEvent and VUHDO_debugLogNoteAbsorbEvent ~= nil) then
+			VUHDO_debugLogNoteAbsorbEvent();
+		end
 		-- CONFIG may still be nil on brand-new chars before VUHDO_init (event registered in OnLoad).
 		if (VUHDO_CONFIG and VUHDO_CONFIG["SHOW_ABSORBS"] ~= false and (VUHDO_RAID or tEmptyRaid)[anArg1] ~= nil) then
 			-- Auth event: always paint mode-9 (#5, #24/#25 P2-C). Unchanged
@@ -475,6 +500,9 @@ function VUHDO_OnEvent(anInstance, anEvent, anArg1, anArg2, anArg3, anArg4, _, a
 			if (VUHDO_updateHealthBarsFor ~= nil) then
 				if (VUHDO_clearAbsorbDirtyUnit ~= nil) then
 					VUHDO_clearAbsorbDirtyUnit(anArg1);
+				end
+				if (VUHDO_DEBUG_DECISION and type(anArg1) == "string") then
+					VUHDO_debugLogDecision("absorb.paint", "unit=" .. anArg1 .. " src=auth changed=" .. (tAbsorbChanged and "1" or "0"));
 				end
 				VUHDO_updateHealthBarsFor(anArg1, 9); -- VUHDO_UPDATE_INC
 			end
