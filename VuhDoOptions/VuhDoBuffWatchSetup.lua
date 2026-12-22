@@ -1,3 +1,4 @@
+local _;
 local pairs = pairs;
 
 local VUHDO_BUFF_PANEL_X, VUHDO_BUFF_PANEL_Y;
@@ -13,85 +14,48 @@ local BUFF_PANEL_BASE_HEIGHT = nil;
 
 --
 local function VUHDO_getGenericPanel(aCategoryName)
-	return VUHDO_GLOBAL["VuhDoBuffSetupPanel" .. aCategoryName .. "GenericPanel"];
+	return _G["VuhDoBuffSetupPanel" .. aCategoryName .. "GenericPanel"];
 end
 
 
 
 --
 local function VUHDO_getBuffPanelCheckBox(aCategoryName)
-	return VUHDO_GLOBAL["VuhDoBuffSetupPanel" .. aCategoryName .. "EnableCheckButton"];
+	return _G["VuhDoBuffSetupPanel" .. aCategoryName .. "EnableCheckButton"];
 end
 
 
 
 --
-local function VUHDO_buffSetupOkayOnClick()
-	local tCategories = VUHDO_CLASS_BUFFS[VUHDO_PLAYER_CLASS];
-	local tCategoryName, tCategoryBuffs;
+local function VUHDO_buffSetupStoreSettings()
 	local tGenericPanel;
 	local tFound = false;
 
-	for tCategoryName, tCategoryBuffs in pairs(tCategories) do
-		local tNameStr = strsub(tCategoryName, 3);
-		local tSettings = VUHDO_BUFF_SETTINGS[tNameStr];
-		tGenericPanel = VUHDO_getGenericPanel(tNameStr);
+	for tCategoryName, tCategoryBuffs in pairs(VUHDO_getPlayerClassBuffs()) do
+		local tSettings = VUHDO_BUFF_SETTINGS[tCategoryName];
+		tGenericPanel = VUHDO_getGenericPanel(tCategoryName);
 
-		if (VUHDO_getBuffPanelCheckBox(tNameStr) ~= nil) then
+		if (VUHDO_getBuffPanelCheckBox(tCategoryName) ~= nil) then
 			tFound = true;
 
-  		if (tSettings ~= nil) then
-  			tSettings["enabled"] = VUHDO_forceBooleanValue(VUHDO_getBuffPanelCheckBox(tNameStr):GetChecked());
-  		end
+			if (tSettings ~= nil) then
+				tSettings["enabled"] = VUHDO_forceBooleanValue(VUHDO_getBuffPanelCheckBox(tCategoryName):GetChecked());
+			end
 
-  		if (tGenericPanel ~= nil) then
-  			local tMaxVariant = VUHDO_getBuffVariantMaxTarget(tCategoryBuffs[1]);
-  			local tSingleVariant = VUHDO_getBuffVariantSingleTarget(tCategoryBuffs[1]);
+			if (tGenericPanel ~= nil) then
+				local tVariant = tCategoryBuffs[1];
+				local tBuffTarget = tVariant[2];
 
-  			local tBuffTarget;
-
-  			if (VUHDO_BUFFS[tMaxVariant[1]].present) then
-  				tBuffTarget = tMaxVariant[2];
-  			else
-  				tBuffTarget = tSingleVariant[2];
-  			end
-
-      	--if (VUHDO_BUFF_TARGET_SINGLE == tBuffTarget) then
-      		-- no additional infos needed
-      	--else
---      	if (VUHDO_BUFF_TARGET_GROUP == tBuffTarget) then
---      		local tCnt;
---      		local tCheckBox;
---
---      		for tCnt = 1, 8 do
---      			tCheckBox = VUHDO_GLOBAL[tGenericPanel:GetName() .. "GroupCheckButton" .. tCnt];
---      			tSettings["groups"][tCnt] = tCheckBox:GetChecked(); -- ACHTUNG 1 oder nil
---      		end
---
---      	else
-      	if (VUHDO_BUFF_TARGET_CLASS == tBuffTarget) then
-      			tSettings["classes"] = {
-      				["WARRIOR"] = VUHDO_comboGetSelectedBuff(VUHDO_GLOBAL[tGenericPanel:GetName() .. "WarriorsCombo"]),
-      				["ROGUE"] = VUHDO_comboGetSelectedBuff(VUHDO_GLOBAL[tGenericPanel:GetName() .. "RoguesCombo"]),
-      				["HUNTER"] = VUHDO_comboGetSelectedBuff(VUHDO_GLOBAL[tGenericPanel:GetName() .. "HuntersCombo"]),
-      				["PALADIN"] = VUHDO_comboGetSelectedBuff(VUHDO_GLOBAL[tGenericPanel:GetName() .. "PaladinsCombo"]),
-      				["MAGE"] = VUHDO_comboGetSelectedBuff(VUHDO_GLOBAL[tGenericPanel:GetName() .. "MagesCombo"]),
-      				["WARLOCK"] = VUHDO_comboGetSelectedBuff(VUHDO_GLOBAL[tGenericPanel:GetName() .. "WarlocksCombo"]),
-      				["SHAMAN"] = VUHDO_comboGetSelectedBuff(VUHDO_GLOBAL[tGenericPanel:GetName() .. "ShamansCombo"]),
-      				["DRUID"] = VUHDO_comboGetSelectedBuff(VUHDO_GLOBAL[tGenericPanel:GetName() .. "DruidsCombo"]),
-      				["PRIEST"] = VUHDO_comboGetSelectedBuff(VUHDO_GLOBAL[tGenericPanel:GetName() .. "PriestsCombo"]),
-      				["DEATHKNIGHT"] = VUHDO_comboGetSelectedBuff(VUHDO_GLOBAL[tGenericPanel:GetName() .. "DeathKnightsCombo"])
-      			};
-      	elseif (VUHDO_BUFF_TARGET_UNIQUE == tBuffTarget) then
-  				local tEditBox = VUHDO_GLOBAL[tGenericPanel:GetName() .. "PlayerNameEditBox"];
-  				tSettings["name"] = tEditBox:GetText();
-      	else -- Aura, Totem, own group, self
-      		if (#tCategoryBuffs > 1) then
-      			local tCombo = VUHDO_GLOBAL[tGenericPanel:GetName() .. "DedicatedComboBox"];
-      			tSettings["buff"] = VUHDO_comboGetSelectedBuff(tCombo);
-      		end
-      	end
-  		end
+				if (VUHDO_BUFF_TARGET_UNIQUE == tBuffTarget) then
+					local tEditBox = _G[tGenericPanel:GetName() .. "PlayerNameEditBox"];
+					tSettings["name"] = tEditBox:GetText();
+				else -- Aura, Totem, own group, self
+					if (#tCategoryBuffs > 1) then
+						local tCombo = _G[tGenericPanel:GetName() .. "DedicatedComboBox"];
+						tSettings["buff"] = VUHDO_comboGetSelectedBuff(tCombo);
+					end
+				end
+			end
 		end
 	end
 
@@ -123,7 +87,7 @@ end
 
 --
 function VUHDO_buffChanged(aComponent)
-	VUHDO_buffSetupOkayOnClick();
+	VUHDO_buffSetupStoreSettings();
 end
 
 
@@ -134,33 +98,31 @@ local function VUHDO_addGenericBuffFrame(aBuffVariant, aFrameTemplateName, aCate
 
 	-- main panel
 	local tFrameName = "VuhDoBuffSetupPanel" .. aCategoryName;
-	tBuffPanel = VUHDO_GLOBAL[tFrameName];
+	tBuffPanel = _G[tFrameName];
 	if (tBuffPanel == nil) then
 		tBuffPanel = CreateFrame("Frame", tFrameName, VuhDoNewOptionsBuffsGeneric, "VuhDoBuffSetupPanelTemplate");
 		BUFF_PANEL_BASE_HEIGHT = tBuffPanel:GetHeight();
 	end
 
-	VUHDO_GLOBAL[tBuffPanel:GetName() .. "BuffNameLabelLabel"]:SetText(aCategoryName);
+	_G[tBuffPanel:GetName() .. "BuffNameLabelLabel"]:SetText(aCategoryName);
 
 	if (anIsPresent) then
-		VUHDO_GLOBAL[tBuffPanel:GetName() .. "BuffTextureTexture"]:SetTexture(VUHDO_BUFFS[aBuffVariant[1]].icon);
+		_G[tBuffPanel:GetName() .. "BuffTextureTexture"]:SetTexture(VUHDO_BUFFS[aBuffVariant[1]].icon);
 	else
-		VUHDO_GLOBAL[tBuffPanel:GetName() .. "BuffTextureTexture"]:SetTexture("interface\\icons\\spell_chargenegative");
+		_G[tBuffPanel:GetName() .. "BuffTextureTexture"]:SetTexture("interface\\icons\\spell_chargenegative");
 	end
 	local tInFrameY = BUFF_PANEL_BASE_HEIGHT;
 
 	if (aFrameTemplateName ~= nil) then
-		tGenericFrame = VUHDO_GLOBAL[tFrameName .. "GenericPanel"];
+		tGenericFrame = _G[tFrameName .. "GenericPanel"];
 		if (tGenericFrame == nil) then
 			tGenericFrame = CreateFrame("Frame", "$parentGenericPanel", tBuffPanel, aFrameTemplateName);
 		end
-		tGenericFrame:ClearAllPoints();
 		tGenericFrame:SetPoint("TOPLEFT", tBuffPanel:GetName(), "TOPLEFT", 0, -tInFrameY);
 		tInFrameY = tInFrameY + tGenericFrame:GetHeight() + 5;
 	end
 
 	VUHDO_buffSetupNewRowCheck(tBuffPanel:GetWidth(), tInFrameY);
-	tBuffPanel:ClearAllPoints();
 	tBuffPanel:SetPoint("TOPLEFT", "VuhDoNewOptionsBuffsGeneric", "TOPLEFT", VUHDO_BUFF_PANEL_X, -VUHDO_BUFF_PANEL_Y);
 	tBuffPanel:SetHeight(tInFrameY);
 	tBuffPanel:Show();
@@ -180,8 +142,8 @@ local function VUHDO_setupStaticBuffPanel(aCategoryName, aBuffPanel, anIsPresent
 		VUHDO_BUFF_SETTINGS[aCategoryName] = { ["enabled"] = anIsPresent };
 	end
 
-	if (VUHDO_BUFF_SETTINGS[aCategoryName].missingColor == nil) then
-		VUHDO_BUFF_SETTINGS[aCategoryName].missingColor = {
+	if (VUHDO_BUFF_SETTINGS[aCategoryName]["missingColor"] == nil) then
+		VUHDO_BUFF_SETTINGS[aCategoryName]["missingColor"] = {
 			["show"] = false,
 			["R"] = 1, ["G"] = 1, ["B"] = 1, ["O"] = 1,
 			["TR"] = 1, ["TG"] = 1, ["TB"] = 1, ["TO"] = 1,
@@ -191,24 +153,20 @@ local function VUHDO_setupStaticBuffPanel(aCategoryName, aBuffPanel, anIsPresent
 
 	tBuffSettings = VUHDO_BUFF_SETTINGS[aCategoryName];
 
-	local tEnableCheckButton = VUHDO_GLOBAL[aBuffPanel:GetName() .. "EnableCheckButton"];
-	tEnableCheckButton:SetChecked(tBuffSettings.enabled and anIsPresent);
-	if (anIsPresent) then
-		tEnableCheckButton:Show();
-	else
-		tEnableCheckButton:Hide();
-	end
+	local tEnableCheckButton = _G[aBuffPanel:GetName() .. "EnableCheckButton"];
+	tEnableCheckButton:SetChecked(tBuffSettings["enabled"] and anIsPresent);
+	tEnableCheckButton:SetShown(anIsPresent);
 	VUHDO_lnfCheckButtonClicked(tEnableCheckButton);
 
-	local tMissButton = VUHDO_GLOBAL[aBuffPanel:GetName() .. "MissingCheckButton"];
+	local tMissButton = _G[aBuffPanel:GetName() .. "MissingCheckButton"];
 	VUHDO_lnfSetModel(tMissButton, "VUHDO_BUFF_SETTINGS." .. aCategoryName .. ".missingColor.show");
-	VUHDO_lnfSetTooltip(tMissButton, VUHDO_I18N_TT_386);
+	VUHDO_lnfSetTooltip(tMissButton, VUHDO_I18N_TT.K386);
 	tMissButton:Hide();
 	tMissButton:Show();
 
-	local tMissTexture = VUHDO_GLOBAL[aBuffPanel:GetName() .. "MissingTexture"];
+	local tMissTexture = _G[aBuffPanel:GetName() .. "MissingTexture"];
 	VUHDO_lnfSetModel(tMissTexture, "VUHDO_BUFF_SETTINGS." .. aCategoryName .. ".missingColor");
-	VUHDO_lnfSetTooltip(tMissTexture, VUHDO_I18N_TT_385);
+	VUHDO_lnfSetTooltip(tMissTexture, VUHDO_I18N_TT.K385);
 	tMissTexture:Hide();
 	tMissTexture:Show();
 end
@@ -217,24 +175,20 @@ end
 
 --
 local function VUHDO_buffNameAvail(aBuffName)
-	if (VUHDO_BUFFS[aBuffName] ~= nil and VUHDO_BUFFS[aBuffName].present) then
-		return aBuffName;
-	else
-		return nil;
-	end
+	return VUHDO_BUFFS[aBuffName] ~= nil and aBuffName or nil;
 end
+
 
 
 --
 local function VUHDO_getAllBuffNamesAvail(someCategoryBuffs)
 	local tBuffNames = { };
-	local tVariants, tMaxVariant, tName;
+	local tName;
 
-	for _, tVariants in ipairs(someCategoryBuffs) do
-		local tMaxVariant = VUHDO_getBuffVariantSingleTarget(tVariants);
-		tName = tMaxVariant[1];
-		if (VUHDO_BUFFS[tName].present) then
-			table.insert(tBuffNames, tName);
+	for _, tVariant in ipairs(someCategoryBuffs) do
+		tName = tVariant[1];
+		if (VUHDO_BUFFS[tName] ~= nil) then
+			tinsert(tBuffNames, tName);
 		end
 	end
 
@@ -244,9 +198,9 @@ end
 
 
 --
-local function VUHDO_setBuffBoxIcon(aGenericPanel, aTexture)
-	local tTexture = VUHDO_GLOBAL[aGenericPanel:GetParent():GetName() .. "BuffTextureTexture"];
-	tTexture:SetTexture(aTexture);
+local function VUHDO_setBuffBoxIcon(aGenericPanel, aBuffName)
+	_G[aGenericPanel:GetParent():GetName() .. "BuffTextureTexture"]
+		:SetTexture((VUHDO_BUFFS[aBuffName] or {})["icon"]);
 end
 
 
@@ -254,15 +208,13 @@ end
 --
 local function VUHDO_addBuffsToCombo(aComboBox, someBuffNames, aSelectedValue, tIsEmpty)
 	local tEntryTable = { };
-	local tBuffName;
 
 	if (tIsEmpty) then
 		tinsert(tEntryTable, { "", "-- " .. VUHDO_I18N_EMPTY_HOTS .. " --" } );
 	end
 
 	for _, tBuffName in ipairs(someBuffNames) do
-		local tEntry = { tBuffName, tBuffName };
-		tinsert(tEntryTable, tEntry);
+		tinsert(tEntryTable, { tBuffName, tBuffName });
 	end
 
 	aComboBox:SetAttribute("combo_table", tEntryTable);
@@ -277,67 +229,23 @@ local function VUHDO_setupGenericBuffPanel(aBuffVariant, aGenericPanel, someCate
 	local tBuffTarget = aBuffVariant[2];
 	local tSettings = VUHDO_BUFF_SETTINGS[aCategoryName];
 
-	--if (VUHDO_BUFF_TARGET_SINGLE == tBuffTarget) then
---		if (tSettings["buff"] == nil) then
-	--		tSettings["buff"] = VUHDO_buffNameAvail(aBuffVariant[1]);
---		end
---	else
-
---	if (VUHDO_BUFF_TARGET_GROUP == tBuffTarget) then
---		if (tSettings["groups"] == nil) then
---			tSettings["groups"] = { true, true, true, true, true, true, true, true };
---		end
---		local tCnt;
---		local tCheckBox;
---
---		for tCnt = 1,8 do
---			tCheckBox = VUHDO_GLOBAL[aGenericPanel:GetName() .. "GroupCheckButton" .. tCnt];
---			tCheckBox:SetChecked(tSettings["groups"][tCnt]);
---			VUHDO_lnfCheckButtonClicked(tCheckBox);
---		end
---
---	else
 	if (VUHDO_BUFF_TARGET_RAID == tBuffTarget or VUHDO_BUFF_TARGET_SINGLE == tBuffTarget) then
-		local tComboBox = VUHDO_GLOBAL[aGenericPanel:GetName() .. "ComboBox"];
-		VUHDO_setComboModel(tComboBox, "VUHDO_BUFF_SETTINGS." .. aCategoryName .. ".filter", VUHDO_BUFF_FILTER_COMBO_TABLE, VUHDO_I18N_TRACK_BUFFS_FOR);
-		VUHDO_lnfComboBoxInitFromModel(tComboBox);
-	elseif (VUHDO_BUFF_TARGET_CLASS == tBuffTarget) then
-		local tClassBuffs = VUHDO_getAllBuffNamesAvail(someCategoryBuffs);
-
-		if (tSettings["classes"] == nil) then
-			tSettings["classes"] = {
-				["WARRIOR"] = VUHDO_buffNameAvail(tClassBuffs[1]),
-				["ROGUE"] = VUHDO_buffNameAvail(tClassBuffs[1]),
-				["HUNTER"] = VUHDO_buffNameAvail(tClassBuffs[1]),
-				["PALADIN"] = VUHDO_buffNameAvail(tClassBuffs[1]),
-				["MAGE"] = VUHDO_buffNameAvail(tClassBuffs[1]),
-				["WARLOCK"] = VUHDO_buffNameAvail(tClassBuffs[1]),
-				["SHAMAN"] = VUHDO_buffNameAvail(tClassBuffs[1]),
-				["DRUID"] = VUHDO_buffNameAvail(tClassBuffs[1]),
-				["PRIEST"] = VUHDO_buffNameAvail(tClassBuffs[1]),
-				["DEATHKNIGHT"] = VUHDO_buffNameAvail(tClassBuffs[1])
-			};
+		if (#someCategoryBuffs > 1) then
+			local tCategBuffNames = VUHDO_getAllBuffNamesAvail(someCategoryBuffs);
+			local tCombo = _G[aGenericPanel:GetName() .. "DedicatedComboBox"];
+			VUHDO_addBuffsToCombo(tCombo, tCategBuffNames, tSettings["buff"], true);
+			VUHDO_setBuffBoxIcon(aGenericPanel, VUHDO_comboGetSelectedBuff(tCombo));
+		else
+			local tComboBox = _G[aGenericPanel:GetName() .. "ComboBox"];
+			VUHDO_setComboModel(tComboBox, "VUHDO_BUFF_SETTINGS." .. aCategoryName .. ".filter", VUHDO_BUFF_FILTER_COMBO_TABLE, VUHDO_I18N_TRACK_BUFFS_FOR);
+			VUHDO_lnfComboBoxInitFromModel(tComboBox);
 		end
-
-		local tClassSettings = tSettings["classes"];
-
-		VUHDO_addBuffsToCombo(VUHDO_GLOBAL[aGenericPanel:GetName() .. "WarriorsCombo"], tClassBuffs, tClassSettings["WARRIOR"], true);
-		VUHDO_addBuffsToCombo(VUHDO_GLOBAL[aGenericPanel:GetName() .. "DeathKnightsCombo"], tClassBuffs, tClassSettings["DEATHKNIGHT"], true);
-		VUHDO_addBuffsToCombo(VUHDO_GLOBAL[aGenericPanel:GetName() .. "DruidsCombo"], tClassBuffs, tClassSettings["DRUID"], true);
-		VUHDO_addBuffsToCombo(VUHDO_GLOBAL[aGenericPanel:GetName() .. "PriestsCombo"], tClassBuffs, tClassSettings["PRIEST"], true);
-		VUHDO_addBuffsToCombo(VUHDO_GLOBAL[aGenericPanel:GetName() .. "ShamansCombo"], tClassBuffs, tClassSettings["SHAMAN"], true);
-		VUHDO_addBuffsToCombo(VUHDO_GLOBAL[aGenericPanel:GetName() .. "PaladinsCombo"], tClassBuffs, tClassSettings["PALADIN"], true);
-		VUHDO_addBuffsToCombo(VUHDO_GLOBAL[aGenericPanel:GetName() .. "WarlocksCombo"], tClassBuffs, tClassSettings["WARLOCK"], true);
-		VUHDO_addBuffsToCombo(VUHDO_GLOBAL[aGenericPanel:GetName() .. "MagesCombo"], tClassBuffs, tClassSettings["MAGE"], true);
-		VUHDO_addBuffsToCombo(VUHDO_GLOBAL[aGenericPanel:GetName() .. "HuntersCombo"], tClassBuffs, tClassSettings["HUNTER"], true);
-		VUHDO_addBuffsToCombo(VUHDO_GLOBAL[aGenericPanel:GetName() .. "RoguesCombo"], tClassBuffs, tClassSettings["ROGUE"], true);
-
 	elseif (VUHDO_BUFF_TARGET_UNIQUE == tBuffTarget) then
 		if (tSettings["name"] == nil) then
 			tSettings["name"] = VUHDO_PLAYER_NAME;
 		end
 
-		local tEditBox = VUHDO_GLOBAL[aGenericPanel:GetName() .. "PlayerNameEditBox"];
+		local tEditBox = _G[aGenericPanel:GetName() .. "PlayerNameEditBox"];
 		tEditBox:SetText(tSettings["name"]);
 	else -- Aura, Totem, own group, self
 		if (tSettings["buff"] == nil) then
@@ -345,9 +253,8 @@ local function VUHDO_setupGenericBuffPanel(aBuffVariant, aGenericPanel, someCate
 		end
 
 		if (#someCategoryBuffs > 1) then
-		  --VUHDO_Msg(aCategoryName);
 			local tCategBuffNames = VUHDO_getAllBuffNamesAvail(someCategoryBuffs);
-			local tCombo = VUHDO_GLOBAL[aGenericPanel:GetName() .. "DedicatedComboBox"];
+			local tCombo = _G[aGenericPanel:GetName() .. "DedicatedComboBox"];
 			VUHDO_addBuffsToCombo(tCombo, tCategBuffNames, tSettings["buff"], true);
 			VUHDO_setBuffBoxIcon(aGenericPanel, VUHDO_comboGetSelectedBuff(tCombo));
 		end
@@ -358,40 +265,40 @@ end
 
 --
 local function VUHDO_buildBuffSetupGenericPanel(aCategoryName, someCategoryBuffs)
-	local tAllVariants;
-	local tMaxVariant;
-	local tSingleVariant;
-	local tMaxTarget;
-	local tBuffPanel
+	local tTargetType;
+	local tVariant;
+	local tBuffPanel;
 	local tGenericPanel;
 	local tPanelTemplate;
-	local tIsMaxPresent;
-	local tIsSinglePresent;
+	local tIsPresent;
 
-	tMaxVariant = VUHDO_getBuffVariantMaxTarget(someCategoryBuffs[1]);
-	tSingleVariant = VUHDO_getBuffVariantSingleTarget(someCategoryBuffs[1]);
-	tIsMaxPresent = VUHDO_BUFFS[tMaxVariant[1]].present;
-	tIsSinglePresent = VUHDO_BUFFS[tSingleVariant[1]].present;
+	local tKnownVariants = VUHDO_getAllBuffNamesAvail(someCategoryBuffs);
 
-	if (tIsMaxPresent) then
-		tMaxTarget = tMaxVariant[2];
+	local tVariant = nil;
+	if (#tKnownVariants > 0) then
+		tVariant = VUHDO_getBuffInfoForName(tKnownVariants[1], aCategoryName);
+		tIsPresent = true;
 	else
-		tMaxTarget = tSingleVariant[2];
+		tIsPresent = false;
 	end
 
---	if (VUHDO_BUFF_TARGET_GROUP == tMaxTarget) then
---		-- add groups panel
---		tPanelTemplate = "VuhDoBuffSetupGroupPanelTemplate";
---	else
-	if (VUHDO_BUFF_TARGET_CLASS == tMaxTarget) then
-		-- add classes panel
-		tPanelTemplate = "VuhDoBuffSetupClassTargetPanelTemplate";
-	elseif (VUHDO_BUFF_TARGET_UNIQUE == tMaxTarget) then
+	if (tVariant == nil) then
+		tVariant = someCategoryBuffs[1];
+	end
+
+	tTargetType = tVariant[2];
+
+	if (VUHDO_BUFF_TARGET_UNIQUE == tTargetType) then
 		-- add player name panel
 		tPanelTemplate = "VuhDoBuffSetupUniqueSingleTargetPanelTemplate";
-	elseif (VUHDO_BUFF_TARGET_RAID == tMaxTarget or VUHDO_BUFF_TARGET_SINGLE == tMaxTarget) then
-		tPanelTemplate = "VuhDoBuffSetupFilterTemplate";
-	else -- Aura, Totem, own group, self
+	elseif (VUHDO_BUFF_TARGET_RAID == tTargetType or VUHDO_BUFF_TARGET_SINGLE == tTargetType) then
+		if (#someCategoryBuffs > 1) then
+			-- add Combo-Box having all spells
+			tPanelTemplate = "VuhDoBuffSetupDedicatedPanelTemplate";
+		else
+			tPanelTemplate = "VuhDoBuffSetupFilterTemplate";
+		end
+	else -- Totem, own group, self
 		-- If more than one mutual exclusive
 		if (#someCategoryBuffs > 1) then
 			-- add Combo-Box having all spells
@@ -402,15 +309,9 @@ local function VUHDO_buildBuffSetupGenericPanel(aCategoryName, someCategoryBuffs
 		end
 	end
 
-	if (tIsMaxPresent) then
-		tBuffPanel, tGenericPanel = VUHDO_addGenericBuffFrame(tMaxVariant, tPanelTemplate, aCategoryName, tIsMaxPresent);
-		VUHDO_setupStaticBuffPanel(aCategoryName, tBuffPanel, tIsMaxPresent);
-		VUHDO_setupGenericBuffPanel(tMaxVariant, tGenericPanel, someCategoryBuffs, aCategoryName);
-	else
-		tBuffPanel, tGenericPanel = VUHDO_addGenericBuffFrame(tSingleVariant, tPanelTemplate, aCategoryName, tIsSinglePresent);
-		VUHDO_setupStaticBuffPanel(aCategoryName, tBuffPanel, tIsSinglePresent);
-		VUHDO_setupGenericBuffPanel(tSingleVariant, tGenericPanel, someCategoryBuffs, aCategoryName);
-	end
+	tBuffPanel, tGenericPanel = VUHDO_addGenericBuffFrame(tVariant, tPanelTemplate, aCategoryName, tIsPresent);
+	VUHDO_setupStaticBuffPanel(aCategoryName, tBuffPanel, tIsPresent);
+	VUHDO_setupGenericBuffPanel(tVariant, tGenericPanel, someCategoryBuffs, aCategoryName);
 
 	return tBuffPanel, tGenericPanel;
 end
@@ -419,39 +320,22 @@ end
 
 --
 function VUHDO_buildAllBuffSetupGenerericPanel()
-	local tAllBuffs = VUHDO_CLASS_BUFFS[VUHDO_PLAYER_CLASS];
-	local tCategoryName, tAllCategoryBuffs;
 	local tBuffPanel = nil;
 	local tCurPanel;
 	local tIndex;
-	local tCategSpec;
 
 	VUHDO_BUFF_PANEL_X = VUHDO_PANEL_INSET_X;
 	VUHDO_BUFF_PANEL_Y = VUHDO_PANEL_INSET_Y;
 	VUHDO_BUFF_PANEL_WIDTH = 0;
 	VUHDO_BUFF_PANEL_HEIGHT = 0;
 
-	if (tAllBuffs == nil) then
-		return;
-	end
-
-	for tCategoryName, tAllCategoryBuffs in pairs(tAllBuffs) do
-		if (VUHDO_BUFF_ORDER[tCategoryName] == nil) then
-			local tNumber = tonumber(strsub(tCategoryName, 1, 2));
-			VUHDO_BUFF_ORDER[tCategoryName] = tNumber;
-		end
-	end
-
 	tIndex = 0;
-	for _, _ in pairs(tAllBuffs) do
-		for tCategoryName, tAllCategoryBuffs in pairs(tAllBuffs) do
+	for _, _ in pairs(VUHDO_getPlayerClassBuffs()) do
+		for tCategoryName, tAllCategoryBuffs in pairs(VUHDO_getPlayerClassBuffs()) do
 			local tNumber = VUHDO_BUFF_ORDER[tCategoryName];
-
-			local tName = strsub(tCategoryName, 3);
-
 			if (tNumber == tIndex + 1) then
 				tIndex = tIndex + 1;
-				tCurPanel, _ = VUHDO_buildBuffSetupGenericPanel(tName, tAllCategoryBuffs);
+				tCurPanel, _ = VUHDO_buildBuffSetupGenericPanel(tCategoryName, tAllCategoryBuffs);
 				if (tBuffPanel == nil) then
 					tBuffPanel = tCurPanel;
 				end
@@ -477,8 +361,8 @@ end
 function VUHDO_buffWatchSetupDedicatedChanged(aComboBox, aValue)
 	if (aValue ~= aComboBox:GetAttribute("selected_value")) then
 		aComboBox:SetAttribute("selected_value", aValue);
-  	VUHDO_buffChanged(aComboBox);
-  end
+		VUHDO_buffChanged(aComboBox);
+	end
 end
 
 
@@ -493,7 +377,7 @@ function VUHDO_buffWatchSetupFilterChanged(aComboBox, aValue, anArrayModel)
 			anArrayModel[VUHDO_ID_ALL] = nil;
 		end
 		VUHDO_lnfComboSetSelectedValue(aComboBox, nil);
-		VUHDO_updateBuffFilters();
+		VUHDO_updateBuffRaidGroup();
 	end
 end
 
@@ -513,7 +397,6 @@ end
 --
 function VUHDO_buffUpButtonClicked(aButton)
 	local tCategName = strsub(aButton:GetParent():GetName(), 20);
-	local tCategSpec, tNumber;
 	local tIndex = nil;
 	local tPreIndex = nil;
 
@@ -541,7 +424,7 @@ function VUHDO_buffUpButtonClicked(aButton)
 	end
 
 	VUHDO_buildAllBuffSetupGenerericPanel();
-	VUHDO_buffSetupOkayOnClick();
+	VUHDO_buffSetupStoreSettings();
 end
 
 
@@ -549,7 +432,6 @@ end
 --
 function VUHDO_buffDownButtonClicked(aButton)
 	local tCategName = strsub(aButton:GetParent():GetName(), 20);
-	local tCategSpec, tNumber;
 	local tIndex = nil;
 	local tPreIndex = nil;
 
@@ -577,5 +459,6 @@ function VUHDO_buffDownButtonClicked(aButton)
 	end
 
 	VUHDO_buildAllBuffSetupGenerericPanel();
-	VUHDO_buffSetupOkayOnClick();
+	VUHDO_buffSetupStoreSettings();
 end
+

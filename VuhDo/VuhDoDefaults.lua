@@ -1,37 +1,41 @@
 local pairs = pairs;
+local _;
+
+VUHDO_GLOBAL_CONFIG = {
+	["PROFILES_VERSION"] = 1;
+};
+
 
 --
-local tHotCfg, tHotSlots, tCnt2, tHasFixed;
+local tHotCfg, tHotSlots;
 function VUHDO_fixHotSettings()
-	tHasFixed = false;
 	tHotSlots = VUHDO_PANEL_SETUP["HOTS"]["SLOTS"];
 	tHotCfg = VUHDO_PANEL_SETUP["HOTS"]["SLOTCFG"];
 
-	for tCnt2 = 1, 9 do
-		if (not tHotCfg["" .. tCnt2]["mine"] and not tHotCfg["" .. tCnt2]["others"]) then
-			if (tHotSlots[tCnt2] ~= nil) then
+	for tCnt2 = 1, 10 do
+		if not tHotCfg["" .. tCnt2]["mine"] and not tHotCfg["" .. tCnt2]["others"] then
+			if tHotSlots[tCnt2] then
 				tHotCfg["" .. tCnt2]["mine"] = true;
-				tHotCfg["" .. tCnt2]["others"] = VUHDO_EXCLUSIVE_HOTS[tHotSlots[tCnt2]] ~= nil;
-				tHasFixed = true;
+				tHotCfg["" .. tCnt2]["others"] = VUHDO_EXCLUSIVE_HOTS[tHotSlots[tCnt2]];
 			end
 		end
 	end
-
-	return tHasFixed;
 end
+
+
 
 --
 local function VUHDO_getVarDescription(aVar)
 	local tMessage = "";
-	if (aVar == nil) then
+	if aVar == nil then
 		tMessage = "<nil>";
-	elseif ("boolean" == type(aVar)) then
-		if (aVar) then
+	elseif "boolean" == type(aVar) then
+		if aVar then
 			tMessage = "<true>";
 		else
 			tMessage = "<false>";
 		end
-	elseif ("number" == type(aVar) or "string" == type(aVar)) then
+	elseif "number" == type(aVar) or "string" == type(aVar) then
 		tMessage = aVar .. " (" .. type(aVar) .. ")";
 	else
 		tMessage = "(" .. type(aVar) .. ")";
@@ -40,21 +44,20 @@ local function VUHDO_getVarDescription(aVar)
 	return tMessage;
 end
 
+
+
 --
 local tCreated, tRepaired;
 local function _VUHDO_ensureSanity(aName, aValue, aSaneValue)
-	if (aSaneValue ~= nil) then
-		if (type(aSaneValue) == "table") then
-			if (aValue ~= nil and type(aValue) == "table") then
-				local tIndex;
+	if aSaneValue ~= nil then
+		if type(aSaneValue) == "table" then
+			if aValue ~= nil and type(aValue) == "table" then
 				for tIndex, _ in pairs(aSaneValue) do
 					aValue[tIndex] = _VUHDO_ensureSanity(aName, aValue[tIndex], aSaneValue[tIndex]);
 				end
 			else
 
-				if (aValue ~= nil) then
-					VUHDO_Msg("AUTO MODEL SANITY: " .. aName .. " repaired table (was flat value): " ..
-								  VUHDO_getVarDescription(aValue));
+				if aValue ~= nil then
 					tRepaired = tRepaired + 1;
 				else
 					tCreated = tCreated + 1;
@@ -63,14 +66,12 @@ local function _VUHDO_ensureSanity(aName, aValue, aSaneValue)
 				return VUHDO_deepCopyTable(aSaneValue);
 			end
 		else
-			if (aValue == nil or type(aValue) ~= type(aSaneValue)) then
-				if ((type(aSaneValue) ~= "boolean" or (aValue ~= 1 and aValue ~= 0 and aValue ~= nil)) and
-					(type(aSaneValue) ~= "number" or (aSaneValue ~= 1 and aSaneValue ~= 0))) then
+			if aValue == nil or type(aValue) ~= type(aSaneValue) then
+				if (type(aSaneValue) ~= "boolean" or (aValue ~= 1 and aValue ~= 0 and aValue ~= nil))
+				and (type(aSaneValue) ~= "number" or (aSaneValue ~= 1 and aSaneValue ~= 0)) then
 
 					if (aValue ~= nil) then
 						tRepaired = tRepaired + 1;
-						VUHDO_Msg("AUTO MODEL SANITY: " .. aName .. " repaired a flat value: " ..
-									  VUHDO_getVarDescription(aValue) .. " to " .. VUHDO_getVarDescription(aSaneValue));
 					else
 						tCreated = tCreated + 1;
 					end
@@ -78,361 +79,182 @@ local function _VUHDO_ensureSanity(aName, aValue, aSaneValue)
 					return aSaneValue;
 				end
 			end
+
+			if aValue ~= nil and "string" == type(aValue) then
+				aValue = strtrim(aValue);
+			end
+
 		end
 	end
 
 	return aValue
 end
 
+
+
 --
 local tRepairedArray;
 function VUHDO_ensureSanity(aName, aValue, aSaneValue)
-	tCreated = 0;
-	tRepaired = 0;
-	tRepairedArray = _VUHDO_ensureSanity(aName, aValue, aSaneValue);
+	tCreated, tRepaired = 0, 0;
 
-	if (tCreated + tRepaired > 0) then
+	local tSaneValue = VUHDO_decompressIfCompressed(aSaneValue);
+	tRepairedArray = _VUHDO_ensureSanity(aName, aValue, tSaneValue);
+
+	if tCreated + tRepaired > 0 then
 		VUHDO_Msg("auto model sanity: " .. aName .. ": created " .. tCreated .. ", repaired " .. tRepaired .. " values.");
 	end
 
 	return tRepairedArray;
 end
 
-local VUHDO_DEFAULT_MODELS = {{VUHDO_ID_GROUP_1, VUHDO_ID_GROUP_2, VUHDO_ID_GROUP_3, VUHDO_ID_GROUP_4, VUHDO_ID_GROUP_5,
-							   VUHDO_ID_GROUP_6, VUHDO_ID_GROUP_7, VUHDO_ID_GROUP_8}, {VUHDO_ID_MAINTANKS},
-							  {VUHDO_ID_PETS}, {VUHDO_ID_PRIVATE_TANKS}};
+
+
+local VUHDO_DEFAULT_MODELS = {
+	{ VUHDO_ID_GROUP_1, VUHDO_ID_GROUP_2, VUHDO_ID_GROUP_3, VUHDO_ID_GROUP_4, VUHDO_ID_GROUP_5, VUHDO_ID_GROUP_6, VUHDO_ID_GROUP_7, VUHDO_ID_GROUP_8 },
+	{ VUHDO_ID_PETS },
+	{ VUHDO_ID_PRIVATE_TANKS, VUHDO_ID_MAINTANKS },
+};
+
+
 
 local VUHDO_DEFAULT_RANGE_SPELLS = {
-	["WARRIOR"] = nil,
-	["ROGUE"] = nil,
-	["HUNTER"] = nil,
-	["PALADIN"] = VUHDO_SPELL_ID_HOLY_LIGHT,
-	["MAGE"] = nil,
-	["WARLOCK"] = nil,
-	["SHAMAN"] = VUHDO_SPELL_ID_HEALING_WAVE,
-	["DRUID"] = VUHDO_SPELL_ID_HEALING_TOUCH,
-	["PRIEST"] = VUHDO_SPELL_ID_LESSER_HEAL,
-	["DEATHKNIGHT"] = nil
+	["PALADIN"] = VUHDO_SPELL_ID.FLASH_OF_LIGHT,
+	["SHAMAN"] = VUHDO_SPELL_ID.HEALING_WAVE,
+	["DRUID"] = VUHDO_SPELL_ID.REJUVENATION,
+	["PRIEST"] = VUHDO_SPELL_ID.HEAL,
+	["MONK"] = VUHDO_SPELL_ID.DETOX,
 }
 
-local VUHDO_DEFAULT_SPELL_ASSIGNMENT = {
-	["1"] = {"", "1", "target"},
-	["2"] = {"", "2", "assist"},
-	["3"] = {"", "3", "focus"},
-	["4"] = {"", "4", "menu"},
-	["5"] = {"", "5", "menu"},
-	["6"] = {"", "6", ""},
-	["7"] = {"", "7", ""},
-	["8"] = {"", "8", ""},
-	["9"] = {"", "9", ""},
-	["10"] = {"", "10", ""},
-	["11"] = {"", "11", ""},
-	["12"] = {"", "12", ""},
-	["13"] = {"", "13", ""},
-	["14"] = {"", "14", ""},
-	["15"] = {"", "15", ""},
-	["16"] = {"", "16", ""},
 
-	["alt1"] = {"alt-", "1", ""},
-	["alt2"] = {"alt-", "2", ""},
-	["alt3"] = {"alt-", "3", ""},
-	["alt4"] = {"alt-", "4", ""},
-	["alt5"] = {"alt-", "5", ""},
-	["alt6"] = {"alt-", "6", ""},
-	["alt7"] = {"alt-", "7", ""},
-	["alt8"] = {"alt-", "8", ""},
-	["alt9"] = {"alt-", "9", ""},
-	["alt10"] = {"alt-", "10", ""},
-	["alt11"] = {"alt-", "11", ""},
-	["alt12"] = {"alt-", "12", ""},
-	["alt13"] = {"alt-", "13", ""},
-	["alt14"] = {"alt-", "14", ""},
-	["alt15"] = {"alt-", "15", ""},
-	["alt16"] = {"alt-", "16", ""},
 
-	["ctrl1"] = {"ctrl-", "1", ""},
-	["ctrl2"] = {"ctrl-", "2", ""},
-	["ctrl3"] = {"ctrl-", "3", ""},
-	["ctrl4"] = {"ctrl-", "4", ""},
-	["ctrl5"] = {"ctrl-", "5", ""},
-	["ctrl6"] = {"ctrl-", "6", ""},
-	["ctrl7"] = {"ctrl-", "7", ""},
-	["ctrl8"] = {"ctrl-", "8", ""},
-	["ctrl9"] = {"ctrl-", "9", ""},
-	["ctrl10"] = {"ctrl-", "10", ""},
-	["ctrl11"] = {"ctrl-", "11", ""},
-	["ctrl12"] = {"ctrl-", "12", ""},
-	["ctrl13"] = {"ctrl-", "13", ""},
-	["ctrl14"] = {"ctrl-", "14", ""},
-	["ctrl15"] = {"ctrl-", "15", ""},
-	["ctrl16"] = {"ctrl-", "16", ""},
+--local VUHDO_DEFAULT_SPELL_ASSIGNMENT = { };
+--local VUHDO_DEFAULT_HOSTILE_SPELL_ASSIGNMENT = {};
+local VUHDO_DEFAULT_SPELLS_KEYBOARD = {};
 
-	["shift1"] = {"shift-", "1", ""},
-	["shift2"] = {"shift-", "2", ""},
-	["shift3"] = {"shift-", "3", ""},
-	["shift4"] = {"shift-", "4", ""},
-	["shift5"] = {"shift-", "5", ""},
-	["shift6"] = {"shift-", "6", ""},
-	["shift7"] = {"shift-", "7", ""},
-	["shift8"] = {"shift-", "8", ""},
-	["shift9"] = {"shift-", "9", ""},
-	["shift10"] = {"shift-", "10", ""},
-	["shift11"] = {"shift-", "11", ""},
-	["shift12"] = {"shift-", "12", ""},
-	["shift13"] = {"shift-", "13", ""},
-	["shift14"] = {"shift-", "14", ""},
-	["shift15"] = {"shift-", "15", ""},
-	["shift16"] = {"shift-", "16", ""},
 
-	["altctrl1"] = {"alt-ctrl-", "1", ""},
-	["altctrl2"] = {"alt-ctrl-", "2", ""},
-	["altctrl3"] = {"alt-ctrl-", "3", ""},
-	["altctrl4"] = {"alt-ctrl-", "4", ""},
-	["altctrl5"] = {"alt-ctrl-", "5", ""},
-	["altctrl6"] = {"alt-ctrl-", "6", ""},
-	["altctrl7"] = {"alt-ctrl-", "7", ""},
-	["altctrl8"] = {"alt-ctrl-", "8", ""},
-	["altctrl9"] = {"alt-ctrl-", "9", ""},
-	["altctrl10"] = {"alt-ctrl-", "10", ""},
-	["altctrl11"] = {"alt-ctrl-", "11", ""},
-	["altctrl12"] = {"alt-ctrl-", "12", ""},
-	["altctrl13"] = {"alt-ctrl-", "13", ""},
-	["altctrl14"] = {"alt-ctrl-", "14", ""},
-	["altctrl15"] = {"alt-ctrl-", "15", ""},
-	["altctrl16"] = {"alt-ctrl-", "16", ""},
-
-	["altshift1"] = {"alt-shift-", "1", ""},
-	["altshift2"] = {"alt-shift-", "2", ""},
-	["altshift3"] = {"alt-shift-", "3", ""},
-	["altshift4"] = {"alt-shift-", "4", ""},
-	["altshift5"] = {"alt-shift-", "5", ""},
-	["altshift6"] = {"alt-shift-", "6", ""},
-	["altshift7"] = {"alt-shift-", "7", ""},
-	["altshift8"] = {"alt-shift-", "8", ""},
-	["altshift9"] = {"alt-shift-", "9", ""},
-	["altshift10"] = {"alt-shift-", "10", ""},
-	["altshift11"] = {"alt-shift-", "11", ""},
-	["altshift12"] = {"alt-shift-", "12", ""},
-	["altshift13"] = {"alt-shift-", "13", ""},
-	["altshift14"] = {"alt-shift-", "14", ""},
-	["altshift15"] = {"alt-shift-", "15", ""},
-	["altshift16"] = {"alt-shift-", "16", ""},
-
-	["ctrlshift1"] = {"ctrl-shift-", "1", ""},
-	["ctrlshift2"] = {"ctrl-shift-", "2", ""},
-	["ctrlshift3"] = {"ctrl-shift-", "3", ""},
-	["ctrlshift4"] = {"ctrl-shift-", "4", ""},
-	["ctrlshift5"] = {"ctrl-shift-", "5", ""},
-	["ctrlshift6"] = {"ctrl-shift-", "6", ""},
-	["ctrlshift7"] = {"ctrl-shift-", "7", ""},
-	["ctrlshift8"] = {"ctrl-shift-", "8", ""},
-	["ctrlshift9"] = {"ctrl-shift-", "9", ""},
-	["ctrlshift10"] = {"ctrl-shift-", "10", ""},
-	["ctrlshift11"] = {"ctrl-shift-", "11", ""},
-	["ctrlshift12"] = {"ctrl-shift-", "12", ""},
-	["ctrlshift13"] = {"ctrl-shift-", "13", ""},
-	["ctrlshift14"] = {"ctrl-shift-", "14", ""},
-	["ctrlshift15"] = {"ctrl-shift-", "15", ""},
-	["ctrlshift16"] = {"ctrl-shift-", "16", ""},
-
-	["altctrlshift1"] = {"alt-ctrl-shift-", "1", ""},
-	["altctrlshift2"] = {"alt-ctrl-shift-", "2", ""},
-	["altctrlshift3"] = {"alt-ctrl-shift-", "3", ""},
-	["altctrlshift4"] = {"alt-ctrl-shift-", "4", ""},
-	["altctrlshift5"] = {"alt-ctrl-shift-", "5", ""},
-	["altctrlshift6"] = {"alt-ctrl-shift-", "6", ""},
-	["altctrlshift7"] = {"alt-ctrl-shift-", "7", ""},
-	["altctrlshift8"] = {"alt-ctrl-shift-", "8", ""},
-	["altctrlshift9"] = {"alt-ctrl-shift-", "9", ""},
-	["altctrlshift10"] = {"alt-ctrl-shift-", "10", ""},
-	["altctrlshift11"] = {"alt-ctrl-shift-", "11", ""},
-	["altctrlshift12"] = {"alt-ctrl-shift-", "12", ""},
-	["altctrlshift13"] = {"alt-ctrl-shift-", "13", ""},
-	["altctrlshift14"] = {"alt-ctrl-shift-", "14", ""},
-	["altctrlshift15"] = {"alt-ctrl-shift-", "15", ""},
-	["altctrlshift16"] = {"alt-ctrl-shift-", "16", ""}
-};
 
 local VUHDO_CLASS_DEFAULT_SPELL_ASSIGNMENT = {
 	["PALADIN"] = {
-		["1"] = {"", "1", VUHDO_SPELL_ID_FLASH_OF_LIGHT},
-		["2"] = {"", "2", VUHDO_SPELL_ID_PALA_CLEANSE},
+		["1"] = {"", "1", VUHDO_SPELL_ID.FLASH_OF_LIGHT},
+		["2"] = {"", "2", VUHDO_SPELL_ID.PALA_CLEANSE},
 		["3"] = {"", "3", "menu"},
-		["4"] = {"", "4", VUHDO_SPELL_ID_DIVINE_FAVOR},
-		["5"] = {"", "5", VUHDO_SPELL_ID_DIVINE_ILLUMINATION},
+		["4"] = {"", "4", VUHDO_SPELL_ID.LIGHT_OF_DAWN},
+		["5"] = {"", "5", VUHDO_SPELL_ID.SACRED_SHIELD},
 
 		["alt1"] = {"alt-", "1", "target"},
-		["alt4"] = {"alt-", "4", VUHDO_SPELL_ID_DIVINE_INTERVENTION},
-		["alt5"] = {"alt-", "5", VUHDO_SPELL_ID_DIVINE_INTERVENTION},
 
-		["ctrl1"] = {"ctrl-", "1", VUHDO_SPELL_ID_HOLY_LIGHT},
-		["ctrl2"] = {"ctrl-", "2", VUHDO_SPELL_ID_HOLY_LIGHT},
-		["ctrl4"] = {"ctrl-", "4", VUHDO_SPELL_ID_DIVINE_INTERVENTION},
-		["ctrl5"] = {"ctrl-", "5", VUHDO_SPELL_ID_DIVINE_INTERVENTION},
+		["ctrl1"] = {"ctrl-", "1", VUHDO_SPELL_ID.HOLY_LIGHT},
+		["ctrl2"] = {"ctrl-", "2", VUHDO_SPELL_ID.HOLY_SHOCK},
 
-		["shift1"] = {"shift-", "1", VUHDO_SPELL_ID_HOLY_SHOCK},
-		["shift2"] = {"shift-", "2", VUHDO_SPELL_ID_LAY_ON_HANDS},
-		["shift4"] = {"shift-", "4", VUHDO_SPELL_ID_DIVINE_INTERVENTION},
-		["shift5"] = {"shift-", "5", VUHDO_SPELL_ID_DIVINE_INTERVENTION}
+		["shift1"] = {"shift-", "1", VUHDO_SPELL_ID.HOLY_RADIANCE},
+		["shift2"] = {"shift-", "2", VUHDO_SPELL_ID.LAY_ON_HANDS},
 	},
 
 	["SHAMAN"] = {
-		["1"] = {"", "1", VUHDO_SPELL_ID_LESSER_HEALING_WAVE},
-		["2"] = {"", "2", VUHDO_SPELL_ID_CHAIN_HEAL},
+		["1"] = {"", "1", VUHDO_SPELL_ID.HEALING_WAVE},
+		["2"] = {"", "2", VUHDO_SPELL_ID.CHAIN_HEAL},
 		["3"] = {"", "3", "menu"},
 
-		["alt1"] = {"alt-", "1", VUHDO_SPELL_ID_BUFF_EARTH_SHIELD},
-		["alt2"] = {"alt-", "2", VUHDO_SPELL_ID_GIFT_OF_THE_NAARU},
+		["alt1"] = {"alt-", "1", VUHDO_SPELL_ID.BUFF_EARTH_SHIELD},
+		["alt2"] = {"alt-", "2", VUHDO_SPELL_ID.GIFT_OF_THE_NAARU},
 		["alt3"] = {"alt-", "3", "menu"},
 
 		["ctrl1"] = {"ctrl-", "1", "target"},
 		["ctrl2"] = {"ctrl-", "2", "target"},
 		["ctrl3"] = {"ctrl-", "3", "menu"},
 
-		["ctrlshift1"] = {"ctrl-shift-", "1", VUHDO_SPELL_ID_CURE_TOXINS},
-		["ctrlshift2"] = {"ctrl-shift-", "2", VUHDO_SPELL_ID_CURE_TOXINS},
+		["shift1"] = {"shift-", "1", VUHDO_SPELL_ID.HEALING_WAVE},
+		["shift2"] = {"shift-", "2", VUHDO_SPELL_ID.CHAIN_HEAL},
+		["shift3"] = {"shift-", "3", "menu" },
 
-		["shift1"] = {"shift-", "1", VUHDO_SPELL_ID_HEALING_WAVE},
-		["shift2"] = {"shift-", "2", VUHDO_SPELL_ID_CHAIN_HEAL},
-		["shift3"] = {"shift-", "3", "menu"},
-
-		["altctrl1"] = {"alt-ctrl-", "1", VUHDO_SPELL_ID_PURGE},
-		["altctrl2"] = {"alt-ctrl-", "2", VUHDO_SPELL_ID_PURGE}
+		["altctrl1"] = {"alt-ctrl-", "1", VUHDO_SPELL_ID.PURGE},
+		["altctrl2"] = {"alt-ctrl-", "2", VUHDO_SPELL_ID.PURGE},
 	},
 
 	["PRIEST"] = {
-		["1"] = {"", "1", VUHDO_SPELL_ID_FLASH_HEAL},
-		["2"] = {"", "2", VUHDO_SPELL_ID_GREATER_HEAL},
-		["3"] = {"", "3", VUHDO_SPELL_ID_DESPERATE_PRAYER},
-		["4"] = {"", "4", VUHDO_SPELL_ID_RENEW},
-		["5"] = {"", "5", VUHDO_SPELL_ID_BINDING_HEAL},
+		["1"] = {"", "1", VUHDO_SPELL_ID.FLASH_HEAL},
+		["2"] = {"", "2", VUHDO_SPELL_ID.GREATER_HEAL},
+		["3"] = {"", "3", VUHDO_SPELL_ID.DESPERATE_PRAYER},
+		["4"] = {"", "4", VUHDO_SPELL_ID.RENEW},
+		["5"] = {"", "5", VUHDO_SPELL_ID.BINDING_HEAL},
 
 		["alt1"] = {"alt-", "1", "target"},
 		["alt2"] = {"alt-", "2", "focus"},
-		["alt3"] = {"alt-", "3", VUHDO_SPELL_ID_POWERWORD_SHIELD},
-		["alt4"] = {"alt-", "4", VUHDO_SPELL_ID_POWERWORD_SHIELD},
-		["alt5"] = {"alt-", "5", VUHDO_SPELL_ID_POWERWORD_SHIELD},
+		["alt3"] = {"alt-", "3", VUHDO_SPELL_ID.POWERWORD_SHIELD},
+		["alt4"] = {"alt-", "4", VUHDO_SPELL_ID.POWERWORD_SHIELD},
+		["alt5"] = {"alt-", "5", VUHDO_SPELL_ID.POWERWORD_SHIELD},
 
-		["ctrl1"] = {"ctrl-", "1", VUHDO_SPELL_ID_PRAYER_OF_HEALING},
-		["ctrl2"] = {"ctrl-", "2", VUHDO_SPELL_ID_CIRCLE_OF_HEALING},
+		["ctrl1"] = {"ctrl-", "1", VUHDO_SPELL_ID.PRAYER_OF_HEALING},
+		["ctrl2"] = {"ctrl-", "2", VUHDO_SPELL_ID.CIRCLE_OF_HEALING},
 		["ctrl3"] = {"ctrl-", "3", "menu"},
-		["ctrl4"] = {"ctrl-", "4", VUHDO_SPELL_ID_PRAYER_OF_MENDING},
-		["ctrl5"] = {"ctrl-", "5", VUHDO_SPELL_ID_PRAYER_OF_MENDING},
+		["ctrl4"] = {"ctrl-", "4", VUHDO_SPELL_ID.PRAYER_OF_MENDING},
+		["ctrl5"] = {"ctrl-", "5", VUHDO_SPELL_ID.PRAYER_OF_MENDING},
 
-		["shift1"] = {"shift-", "1", VUHDO_SPELL_ID_ABOLISH_DISEASE},
-		["shift2"] = {"shift-", "2", VUHDO_SPELL_ID_DISPEL_MAGIC},
+		["shift2"] = {"shift-", "2", VUHDO_SPELL_ID.DISPEL_MAGIC},
 		["shift3"] = {"shift-", "3", "menu"},
-		["shift4"] = {"shift-", "4", ""},
-		["shift5"] = {"shift-", "5", ""}
 	},
 
 	["DRUID"] = {
-		["1"] = {"", "1", VUHDO_SPELL_ID_HEALING_TOUCH},
-		["2"] = {"", "2", VUHDO_SPELL_ID_REJUVENATION},
+		["1"] = {"", "1", VUHDO_SPELL_ID.HEALING_TOUCH},
+		["2"] = {"", "2", VUHDO_SPELL_ID.REJUVENATION},
 		["3"] = {"", "3", "menu"},
-		["4"] = {"", "4", VUHDO_SPELL_ID_INNERVATE},
-		["5"] = {"", "5", VUHDO_SPELL_ID_INNERVATE},
+		["4"] = {"", "4", VUHDO_SPELL_ID.INNERVATE},
+		["5"] = {"", "5", VUHDO_SPELL_ID.INNERVATE},
 
 		["alt1"] = {"alt-", "1", "target"},
 		["alt2"] = {"alt-", "2", "focus"},
 		["alt3"] = {"alt-", "3", "menu"},
-		["alt4"] = {"alt-", "4", ""},
-		["alt5"] = {"alt-", "5", ""},
 
-		["ctrl1"] = {"ctrl-", "1", VUHDO_SPELL_ID_REGROWTH},
-		["ctrl2"] = {"ctrl-", "2", VUHDO_SPELL_ID_LIFEBLOOM},
-		["ctrl3"] = {"ctrl-", "3", ""},
-		["ctrl4"] = {"ctrl-", "4", VUHDO_SPELL_ID_TRANQUILITY},
-		["ctrl5"] = {"ctrl-", "5", VUHDO_SPELL_ID_TRANQUILITY},
+		["ctrl1"] = {"ctrl-", "1", VUHDO_SPELL_ID.REGROWTH},
+		["ctrl2"] = {"ctrl-", "2", VUHDO_SPELL_ID.LIFEBLOOM},
+		["ctrl4"] = {"ctrl-", "4", VUHDO_SPELL_ID.TRANQUILITY},
+		["ctrl5"] = {"ctrl-", "5", VUHDO_SPELL_ID.TRANQUILITY},
 
-		["shift1"] = {"shift-", "1", VUHDO_SPELL_ID_ABOLISH_POISON},
-		["shift2"] = {"shift-", "2", VUHDO_SPELL_ID_REMOVE_CURSE},
-		["shift3"] = {"shift-", "3", ""},
-		["shift4"] = {"shift-", "4", ""},
-		["shift5"] = {"shift-", "5", ""}
-	}
-};
-
-local VUHDO_DEFAULT_SPELLS_KEYBOARD = {
-	["SPELL1"] = "",
-	["SPELL2"] = "",
-	["SPELL3"] = "",
-	["SPELL4"] = "",
-	["SPELL5"] = "",
-	["SPELL6"] = "",
-	["SPELL7"] = "",
-	["SPELL8"] = "",
-	["SPELL9"] = "",
-	["SPELL10"] = "",
-	["SPELL11"] = "",
-	["SPELL12"] = "",
-	["SPELL13"] = "",
-	["SPELL14"] = "",
-	["SPELL15"] = "",
-	["SPELL16"] = "",
-
-	["WHEEL"] = {
-		["1"] = {"", "-w1", ""},
-		["2"] = {"", "-w2", ""},
-
-		["alt1"] = {"ALT-", "-w3", ""},
-		["alt2"] = {"ALT-", "-w4", ""},
-
-		["ctrl1"] = {"CTRL-", "-w5", ""},
-		["ctrl2"] = {"CTRL-", "-w6", ""},
-
-		["shift1"] = {"SHIFT-", "-w7", ""},
-		["shift2"] = {"SHIFT-", "-w8", ""},
-
-		["altctrl1"] = {"ALT-CTRL-", "-w9", ""},
-		["altctrl2"] = {"ALT-CTRL-", "-w10", ""},
-
-		["altshift1"] = {"ALT-SHIFT-", "-w11", ""},
-		["altshift2"] = {"ALT-SHIFT-", "-w12", ""},
-
-		["ctrlshift1"] = {"CTRL-SHIFT-", "-w13", ""},
-		["ctrlshift2"] = {"CTRL-SHIFT-", "-w14", ""},
-
-		["altctrlshift1"] = {"ALT-CTRL-SHIFT-", "-w15", ""},
-		["altctrlshift2"] = {"ALT-CTRL-SHIFT-", "-w16", ""}
+		["shift2"] = {"shift-", "2", VUHDO_SPELL_ID.REMOVE_CURSE},
 	},
 
-	["HOSTILE_WHEEL"] = {
-		["1"] = {"", "-w1", ""},
-		["2"] = {"", "-w2", ""},
+	["MONK"] = {
+		["1"] = { "", "1", VUHDO_SPELL_ID.SURGING_MIST },
+		["2"] = { "", "2", VUHDO_SPELL_ID.ENVELOPING_MIST },
+		["3"] = { "", "3", "menu"},
+		["4"] = { "", "4", VUHDO_SPELL_ID.RENEWING_MIST },
+		["5"] = { "", "5", VUHDO_SPELL_ID.SOOTHING_MIST },
 
-		["alt1"] = {"ALT-", "-w3", ""},
-		["alt2"] = {"ALT-", "-w4", ""},
+		["alt1"] = { "alt-", "1", "target" },
+		["alt2"] = { "alt-", "2", VUHDO_SPELL_ID.CHI_WAVE },
 
-		["ctrl1"] = {"CTRL-", "-w5", ""},
-		["ctrl2"] = {"CTRL-", "-w6", ""},
+		["ctrl1"] = { "ctrl-", "1", VUHDO_SPELL_ID.DETOX },
+		["ctrl2"] = { "ctrl-", "2", VUHDO_SPELL_ID.LIFE_COCOON },
 
-		["shift1"] = {"SHIFT-", "-w7", ""},
-		["shift2"] = {"SHIFT-", "-w8", ""},
+		["shift1"] = { "shift-", "1", VUHDO_SPELL_ID.UPLIFT },
+		["shift2"] = { "shift-", "2", VUHDO_SPELL_ID.REVIVAL },
+	},
 
-		["altctrl1"] = {"ALT-CTRL-", "-w9", ""},
-		["altctrl2"] = {"ALT-CTRL-", "-w10", ""},
+};
 
-		["altshift1"] = {"ALT-SHIFT-", "-w11", ""},
-		["altshift2"] = {"ALT-SHIFT-", "-w12", ""},
 
-		["ctrlshift1"] = {"CTRL-SHIFT-", "-w13", ""},
-		["ctrlshift2"] = {"CTRL-SHIFT-", "-w14", ""},
 
-		["altctrlshift1"] = {"ALT-CTRL-SHIFT-", "w15", ""},
-		["altctrlshift2"] = {"ALT-CTRL-SHIFT-", "w16", ""}
-	}
-}
+--
+local VUHDO_GLOBAL_DEFAULT_SPELL_ASSIGNMENT = {
+	["1"] = {"", "1", "target"},
+	["2"] = {"", "2", "assist"},
+	["3"] = {"", "3", "focus"},
+	["4"] = {"", "4", "menu"},
+	["5"] = {"", "5", "menu"},
+};
 
-local VUHDO_DEFAULT_SPELL_CONFIG = {
+
+
+--
+VUHDO_DEFAULT_SPELL_CONFIG = {
 	["IS_AUTO_FIRE"] = true,
 	["IS_FIRE_HOT"] = false,
 	["IS_FIRE_OUT_FIGHT"] = false,
-	["IS_KEEP_STANCE"] = false,
 	["IS_AUTO_TARGET"] = false,
 	["IS_CANCEL_CURRENT"] = false,
 	["IS_FIRE_TRINKET_1"] = false,
 	["IS_FIRE_TRINKET_2"] = false,
+	["IS_FIRE_GLOVES"] = false,
 	["IS_FIRE_CUSTOM_1"] = false,
 	["FIRE_CUSTOM_1_SPELL"] = "",
 	["IS_FIRE_CUSTOM_2"] = false,
@@ -440,163 +262,235 @@ local VUHDO_DEFAULT_SPELL_CONFIG = {
 	["IS_TOOLTIP_INFO"] = false,
 	["IS_LOAD_HOTS"] = false,
 	["smartCastModi"] = "all",
-	["autoBattleRez"] = true
+	["autoBattleRez"] = true,
 }
+
+
+local tDefaultWheelAssignments = {
+	["1"] = {"", "-w1", ""},
+	["2"] = {"", "-w2", ""},
+
+	["alt1"] = {"ALT-", "-w3", ""},
+	["alt2"] = {"ALT-", "-w4", ""},
+
+	["ctrl1"] = {"CTRL-", "-w5", ""},
+	["ctrl2"] = {"CTRL-", "-w6", ""},
+
+	["shift1"] = {"SHIFT-", "-w7", ""},
+	["shift2"] = {"SHIFT-", "-w8", ""},
+
+	["altctrl1"] = {"ALT-CTRL-", "-w9", ""},
+	["altctrl2"] = {"ALT-CTRL-", "-w10", ""},
+
+	["altshift1"] = {"ALT-SHIFT-", "-w11", ""},
+	["altshift2"] = {"ALT-SHIFT-", "-w12", ""},
+
+	["ctrlshift1"] = {"CTRL-SHIFT-", "-w13", ""},
+	["ctrlshift2"] = {"CTRL-SHIFT-", "-w14", ""},
+
+	["altctrlshift1"] = {"ALT-CTRL-SHIFT-", "-w15", ""},
+	["altctrlshift2"] = {"ALT-CTRL-SHIFT-", "-w16", ""},
+};
+
+
+
+--
+local function VUHDO_initDefaultKeySpellAssignments()
+	VUHDO_DEFAULT_SPELLS_KEYBOARD = { };
+
+	for tCnt = 1, VUHDO_NUM_KEYBOARD_KEYS do
+		VUHDO_DEFAULT_SPELLS_KEYBOARD["SPELL" .. tCnt] = "";
+	end
+
+	VUHDO_DEFAULT_SPELLS_KEYBOARD["INTERNAL"] = {	};
+	VUHDO_DEFAULT_SPELLS_KEYBOARD["WHEEL"] = VUHDO_deepCopyTable(tDefaultWheelAssignments);
+	VUHDO_DEFAULT_SPELLS_KEYBOARD["HOSTILE_WHEEL"] = VUHDO_deepCopyTable(tDefaultWheelAssignments);
+end
+
+
+
+--
+function VUHDO_trimSpellAssignments(anArray)
+	local tRemove = { };
+
+	for tKey, tValue in pairs(anArray) do
+		if (VUHDO_strempty(tValue[3])) then
+			tinsert(tRemove, tKey);
+		end
+	end
+
+	for _, tKey in pairs(tRemove) do
+		anArray[tKey] = nil;
+	end
+end
+
+
+
+--
+local function VUHDO_assignDefaultSpells()
+	local _, tClass = UnitClass("player");
+
+	VUHDO_SPELL_ASSIGNMENTS = VUHDO_deepCopyTable(VUHDO_CLASS_DEFAULT_SPELL_ASSIGNMENT[tClass] ~= nil
+		and VUHDO_CLASS_DEFAULT_SPELL_ASSIGNMENT[tClass] or VUHDO_GLOBAL_DEFAULT_SPELL_ASSIGNMENT);
+
+	VUHDO_CLASS_DEFAULT_SPELL_ASSIGNMENT = nil;
+	VUHDO_GLOBAL_DEFAULT_SPELL_ASSIGNMENT = nil;
+end
+
+
 
 --
 function VUHDO_loadSpellArray()
+	-- Maus freundlich
 	if (VUHDO_SPELL_ASSIGNMENTS == nil) then
 		VUHDO_assignDefaultSpells();
 	end
-	VUHDO_SPELL_ASSIGNMENTS = VUHDO_ensureSanity("VUHDO_SPELL_ASSIGNMENTS", VUHDO_SPELL_ASSIGNMENTS,
-		VUHDO_DEFAULT_SPELL_ASSIGNMENT);
+	VUHDO_SPELL_ASSIGNMENTS = VUHDO_ensureSanity("VUHDO_SPELL_ASSIGNMENTS", VUHDO_SPELL_ASSIGNMENTS, {});
+	VUHDO_trimSpellAssignments(VUHDO_SPELL_ASSIGNMENTS);
 
+	-- Maus gegnerisch
 	if (VUHDO_HOSTILE_SPELL_ASSIGNMENTS == nil) then
-		VUHDO_HOSTILE_SPELL_ASSIGNMENTS = VUHDO_deepCopyTable(VUHDO_DEFAULT_SPELL_ASSIGNMENT);
+		VUHDO_HOSTILE_SPELL_ASSIGNMENTS = { };
 	end
-	VUHDO_HOSTILE_SPELL_ASSIGNMENTS = VUHDO_ensureSanity("VUHDO_HOSTILE_SPELL_ASSIGNMENTS",
-		VUHDO_HOSTILE_SPELL_ASSIGNMENTS, VUHDO_DEFAULT_SPELL_ASSIGNMENT);
+	VUHDO_HOSTILE_SPELL_ASSIGNMENTS = VUHDO_ensureSanity("VUHDO_HOSTILE_SPELL_ASSIGNMENTS", VUHDO_HOSTILE_SPELL_ASSIGNMENTS, {});
+	VUHDO_trimSpellAssignments(VUHDO_HOSTILE_SPELL_ASSIGNMENTS);
 
+	-- Tastatur
+	VUHDO_initDefaultKeySpellAssignments();
 	if (VUHDO_SPELLS_KEYBOARD == nil) then
 		VUHDO_SPELLS_KEYBOARD = VUHDO_deepCopyTable(VUHDO_DEFAULT_SPELLS_KEYBOARD);
 	end
-	VUHDO_SPELLS_KEYBOARD = VUHDO_ensureSanity("VUHDO_SPELLS_KEYBOARD", VUHDO_SPELLS_KEYBOARD,
-		VUHDO_DEFAULT_SPELLS_KEYBOARD);
+	VUHDO_SPELLS_KEYBOARD = VUHDO_ensureSanity("VUHDO_SPELLS_KEYBOARD", VUHDO_SPELLS_KEYBOARD, VUHDO_DEFAULT_SPELLS_KEYBOARD);
+	VUHDO_DEFAULT_SPELLS_KEYBOARD = nil;
 
+	-- Konfiguration
 	if (VUHDO_SPELL_CONFIG == nil) then
 		VUHDO_SPELL_CONFIG = VUHDO_deepCopyTable(VUHDO_DEFAULT_SPELL_CONFIG);
 	end
 	VUHDO_SPELL_CONFIG = VUHDO_ensureSanity("VUHDO_SPELL_CONFIG", VUHDO_SPELL_CONFIG, VUHDO_DEFAULT_SPELL_CONFIG);
 
 	if (VUHDO_SPELL_LAYOUTS == nil) then
-		VUHDO_SPELL_LAYOUTS = {};
+		VUHDO_SPELL_LAYOUTS = { };
 	end
 
 	if (VUHDO_SPEC_LAYOUTS == nil) then
 		VUHDO_SPEC_LAYOUTS = {
 			["selected"] = "",
-			["1"] = "",
-			["2"] = "",
-			["3"] = ""
+			["1"] = "";
+			["2"] = "";
 		}
-	elseif (VUHDO_SPEC_LAYOUTS["3"] == nil) then
-		VUHDO_SPEC_LAYOUTS["3"] = "";
 	end
 
+	VUHDO_DEFAULT_SPELL_CONFIG = nil;
 end
 
+
+
 --
-function VUHDO_assignDefaultSpells()
-	local tClass;
+local function VUHDO_makeFullColorWoOpacity(...)
+	local tColor = VUHDO_makeFullColor(...);
+	tColor["useOpacity"] = false;
+	return tColor;
+end
 
-	_, tClass = UnitClass("player");
 
-	VUHDO_SPELL_ASSIGNMENTS = VUHDO_deepCopyTable(VUHDO_DEFAULT_SPELL_ASSIGNMENT);
 
-	if (VUHDO_CLASS_DEFAULT_SPELL_ASSIGNMENT[tClass] ~= nil) then
-		VUHDO_SPELL_ASSIGNMENTS = VUHDO_deepCopyTable(VUHDO_CLASS_DEFAULT_SPELL_ASSIGNMENT[tClass]);
-		local tKey, tValue;
+--
+local function VUHDO_makeHotColor(...)
+	local tColor = VUHDO_makeFullColor(...);
+	tColor["isFullDuration"] = false;
+	tColor["isClock"] = false;
+	tColor["countdownMode"] = 1;
+	tColor["useOpacity"] = false;
+	return tColor;
+end
 
-		for tKey, tValue in pairs(VUHDO_DEFAULT_SPELL_ASSIGNMENT) do
-			if (VUHDO_SPELL_ASSIGNMENTS[tKey] == nil) then
-				VUHDO_SPELL_ASSIGNMENTS[tKey] = tValue;
+
+
+
+--
+local function VUHDO_customDebuffsAddDefaultSettings(aBuffName)
+	if (VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"] == nil) then
+		VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"] = { };
+	end
+
+	if (VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][aBuffName] == nil) then
+		VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][aBuffName]	= {
+			["isIcon"] = VUHDO_CONFIG["CUSTOM_DEBUFF"]["isIcon"],
+			["isColor"] = false,
+			["animate"] = VUHDO_CONFIG["CUSTOM_DEBUFF"]["animate"],
+			["timer"] = VUHDO_CONFIG["CUSTOM_DEBUFF"]["timer"],
+			["isStacks"] = VUHDO_CONFIG["CUSTOM_DEBUFF"]["isStacks"],
+		}
+	end
+
+	if (not VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][aBuffName]["isColor"]) then
+		VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][aBuffName]["color"] = nil;
+	elseif (VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][aBuffName]["color"] == nil) then
+		VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][aBuffName]["color"]
+			= VUHDO_makeFullColor(0.6, 0.3, 0, 1,   0.8, 0.5, 0, 1);
+	end
+end
+
+
+
+--
+local function VUHDO_addCustomSpellIds(aVersion, ...)
+	if ((VUHDO_CONFIG["CUSTOM_DEBUFF"].version or 0) < aVersion) then
+		VUHDO_CONFIG["CUSTOM_DEBUFF"].version = aVersion;
+
+		local tArg;
+
+		for tCnt = 1, select("#", ...) do
+			tArg = select(tCnt, ...);
+			if (type(tArg) == "number") then
+				tArg = select(1, GetSpellInfo(tArg));
 			end
+			VUHDO_tableUniqueAdd(VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED"], tArg);
 		end
 	end
 end
 
---
-local tIsToggle;
-local function VUHDO_customDebuffsAddDefaultSettings(aBuffName)
-	if (VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"] == nil) then
-		VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"] = {};
-	end
 
-	tIsToggle = aBuffName ~= VUHDO_SPELL_ID_DEBUFF_WEAKENED_SOUL and VUHDO_CONFIG["CUSTOM_DEBUFF"].toggleName;
-
-	if (VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][aBuffName] == nil) then
-		VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][aBuffName] = {
-			["isIcon"] = VUHDO_CONFIG["CUSTOM_DEBUFF"].isIcon,
-			["isColor"] = false,
-			["animate"] = VUHDO_CONFIG["CUSTOM_DEBUFF"].animate,
-			["timer"] = VUHDO_CONFIG["CUSTOM_DEBUFF"].timer,
-			["isStacks"] = VUHDO_CONFIG["CUSTOM_DEBUFF"].isStacks
-		}
-	end
-
-	if (not VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][aBuffName].isColor) then
-		VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][aBuffName].color = nil;
-	elseif (VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][aBuffName].color == nil) then
-		VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][aBuffName].color = {
-			["R"] = 0.6,
-			["G"] = 0.3,
-			["B"] = 0,
-			["O"] = 1,
-			["TR"] = 0.8,
-			["TG"] = 0.5,
-			["TB"] = 0,
-			["TO"] = 1,
-			["useText"] = true,
-			["useBackground"] = true,
-			["useOpacity"] = true
-		};
-	end
-end
-
---
-local tArgNum, tArg;
-local tCnt;
-local tBuffName;
-local function VUHDO_addCustomSpellIds(...)
-	tArgNum = select("#", ...);
-
-	for tCnt = 1, tArgNum do
-		tArg = select(tCnt, ...);
-		tBuffName = select(1, GetSpellInfo(tArg));
-		VUHDO_tableUniqueAdd(VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED"], tBuffName);
-	end
-end
 
 --
 local VUHDO_DEFAULT_CONFIG = {
+	["VERSION"] = 4,
+
 	["SHOW_PANELS"] = true,
 	["HIDE_PANELS_SOLO"] = false,
 	["HIDE_PANELS_PARTY"] = false,
+	["HIDE_PANELS_PET_BATTLE"] = true,
 	["LOCK_PANELS"] = false,
 	["LOCK_CLICKS_THROUGH"] = false,
+	["LOCK_IN_FIGHT"] = true,
 	["SHOW_MINIMAP"] = true,
+	["PARSE_COMBAT_LOG"] = true,
+	["HIDE_EMPTY_BUTTONS"] = false,
 
 	["MODE"] = VUHDO_MODE_NEUTRAL,
-	["EMERGENCY_TRIGGER"] = 99,
+	["EMERGENCY_TRIGGER"] = 100,
 	["MAX_EMERGENCIES"] = 5,
+
 	["SHOW_INCOMING"] = true,
-	["SHOW_ABSORBS"] = false,
-	["ABSORB_TEXTURE"] = "Blizzard - Shield Fill",
-	["ABSORB_TEXTURE_FULL"] = "Blizzard - Shield Fill",
-	["ABSORB_REFRESH_MS"] = 3000,
-	["ABSORB_OVER_GLOW"] = true,
-	["ABSORB_COLOR_LADDER"] = false,
-	["ABSORB_EXCESS_FRAME"] = false,
-	["ABSORB_SHOW_MY_INC"] = false,
-	["ABSORB_SHOW_HEAL_ABSORB"] = false,
 	["SHOW_OVERHEAL"] = true,
 	["SHOW_OWN_INCOMING"] = true,
 	["SHOW_TEXT_OVERHEAL"] = true,
+	["SHOW_SHIELD_BAR"] = true,
 
 	["RANGE_CHECK_DELAY"] = 260,
 
 	["SOUND_DEBUFF"] = nil,
 	["DETECT_DEBUFFS_REMOVABLE_ONLY"] = true,
+	["DETECT_DEBUFFS_REMOVABLE_ONLY_ICONS"] = true,
 	["DETECT_DEBUFFS_IGNORE_BY_CLASS"] = true,
 	["DETECT_DEBUFFS_IGNORE_NO_HARM"] = true,
 	["DETECT_DEBUFFS_IGNORE_MOVEMENT"] = true,
 	["DETECT_DEBUFFS_IGNORE_DURATION"] = true,
-	["DEBUFF_WARN_RANGE_ONLY"] = false,
 
 	["SMARTCAST_RESURRECT"] = true,
 	["SMARTCAST_CLEANSE"] = true,
 	["SMARTCAST_BUFF"] = false,
-	["SMARTCAST_BUFF_FULL_HP"] = false,
 
 	["SHOW_PLAYER_TAGS"] = true,
 	["OMIT_MAIN_TANKS"] = false,
@@ -607,29 +501,23 @@ local VUHDO_DEFAULT_CONFIG = {
 	["OMIT_TARGET"] = false,
 	["OMIT_SELF"] = false,
 	["OMIT_DFT_MTS"] = false,
-	["BLIZZ_UI_HIDE_PLAYER"] = false,
-	["BLIZZ_UI_HIDE_PARTY"] = false,
-	["BLIZZ_UI_HIDE_TARGET"] = false,
-	["BLIZZ_UI_HIDE_PET"] = false,
-	["BLIZZ_UI_HIDE_FOCUS"] = false,
+	["BLIZZ_UI_HIDE_PLAYER"] = 2,
+	["BLIZZ_UI_HIDE_PARTY"] = 2,
+	["BLIZZ_UI_HIDE_TARGET"] = 2,
+	["BLIZZ_UI_HIDE_PET"] = 2,
+	["BLIZZ_UI_HIDE_FOCUS"] = 2,
+	["BLIZZ_UI_HIDE_RAID"] = 2,
+	["BLIZZ_UI_HIDE_RAID_MGR"] = 2,
 
 	["CURRENT_PROFILE"] = "",
 	["IS_ALWAYS_OVERWRITE_PROFILE"] = false,
 	["HIDE_EMPTY_PANELS"] = false,
 	["ON_MOUSE_UP"] = false,
-	["STANDARD_TOOLTIP"] = false,
 
-	["AUTO_PROFILES"] = {
-		["1"] = nil,
-		["5"] = nil,
-		["10"] = nil,
-		["15"] = nil,
-		["25"] = nil,
-		["40"] = nil,
-		["SPEC_1"] = nil,
-		["SPEC_2"] = nil,
-		["SPEC_3"] = nil
-	},
+	["STANDARD_TOOLTIP"] = false,
+	["DEBUFF_TOOLTIP"] = true,
+
+	["AUTO_PROFILES"] = {	},
 
 	["RES_ANNOUNCE_TEXT"] = VUHDO_I18N_DEFAULT_RES_ANNOUNCE,
 	["RES_IS_SHOW_TEXT"] = false,
@@ -639,6 +527,7 @@ local VUHDO_DEFAULT_CONFIG = {
 		["animate"] = true,
 		["timer"] = true,
 		["max_num"] = 3,
+		["isNoRangeFade"] = false,
 		["isIcon"] = true,
 		["isColor"] = false,
 		["isStacks"] = false,
@@ -647,7 +536,31 @@ local VUHDO_DEFAULT_CONFIG = {
 		["point"] = "TOPRIGHT",
 		["xAdjust"] = -2,
 		["yAdjust"] = -34,
-		["STORED"] = {VUHDO_SPELL_ID_DEBUFF_FROST_BLAST}
+		["STORED"] = { },
+
+		["TIMER_TEXT"] = {
+			["ANCHOR"] = "BOTTOMRIGHT",
+			["X_ADJUST"] = 20,
+			["Y_ADJUST"] = 26,
+			["SCALE"] = 85,
+			["FONT"] = "Interface\\AddOns\\VuhDo\\Fonts\\ariblk.ttf",
+			["COLOR"] = VUHDO_makeFullColor(0, 0, 0, 1,   1, 1, 1, 1),
+			["USE_SHADOW"] = true,
+			["USE_OUTLINE"] = false,
+			["USE_MONO"] = false,
+		},
+
+		["COUNTER_TEXT"] = {
+			["ANCHOR"] = "TOPLEFT",
+			["X_ADJUST"] = -10,
+			["Y_ADJUST"] = -15,
+			["SCALE"] = 70,
+			["FONT"] = "Interface\\AddOns\\VuhDo\\Fonts\\ariblk.ttf",
+			["COLOR"] = VUHDO_makeFullColor(0, 0, 0, 1,   0, 1, 0, 1),
+			["USE_SHADOW"] = true,
+			["USE_OUTLINE"] = false,
+			["USE_MONO"] = false,
+		},
 	},
 
 	["THREAT"] = {
@@ -655,31 +568,36 @@ local VUHDO_DEFAULT_CONFIG = {
 		["AGGRO_TEXT_LEFT"] = ">>",
 		["AGGRO_TEXT_RIGHT"] = "<<",
 		["AGGRO_USE_TEXT"] = false,
-		["IS_TANK_MODE"] = false
+		["IS_TANK_MODE"] = false,
 	},
 
 	["CLUSTER"] = {
 		["REFRESH"] = 180,
-		["RANGE"] = 15,
+		["RANGE"] = 30,
+		["RANGE_JUMP"] = 11,
 		["BELOW_HEALTH_PERC"] = 85,
 		["THRESH_FAIR"] = 3,
 		["THRESH_GOOD"] = 5,
 		["DISPLAY_SOURCE"] = 2, -- 1=Mine, 2=all
 		["DISPLAY_DESTINATION"] = 2, -- 1=Party, 2=Raid
 		["MODE"] = 1, -- 1=radial, 2=chained
-		["IS_NUMBER"] = false,
+		["IS_NUMBER"] = true,
 		["CHAIN_MAX_JUMP"] = 3,
-		["COOLDOWN_SPELL"] = ""
-	},
+		["COOLDOWN_SPELL"] = "",
+		["CONE_DEGREES"] = 360,
 
-	["INC_CASTED_SECS"] = 3,
-	["SHOW_INC_CASTED"] = true,
-	["INC_CHANNELLED_SECS"] = 3,
-	["SHOW_INC_CHANNELLED"] = true,
-	["INC_HOTS_SECS"] = 3,
-	["SHOW_INC_HOTS"] = true,
-	["INC_BOMBED_SECS"] = 3,
-	["SHOW_INC_BOMBED"] = true,
+		["TEXT"] = {
+			["ANCHOR"] = "BOTTOMRIGHT",
+			["X_ADJUST"] = 40,
+			["Y_ADJUST"] = 22,
+			["SCALE"] = 85,
+			["FONT"] = "Interface\\AddOns\\VuhDo\\Fonts\\ariblk.ttf",
+			["COLOR"] = VUHDO_makeFullColor(0, 0, 0, 1,   1, 1, 1, 1),
+			["USE_SHADOW"] = false,
+			["USE_OUTLINE"] = true,
+			["USE_MONO"] = false,
+		},
+	},
 
 	["UPDATE_HOTS_MS"] = 250,
 	["SCAN_RANGE"] = "2", -- 0=all, 2=100 yards, 3=40 yards
@@ -690,286 +608,530 @@ local VUHDO_DEFAULT_CONFIG = {
 	["IS_SHOW_GCD"] = false,
 	["IS_SCAN_TALENTS"] = true,
 	["IS_CLIQUE_COMPAT_MODE"] = false,
-	["IS_PALLY_POWER_COMMS"] = true,
 	["DIRECTION"] = {
 		["enable"] = true,
 		["isDistanceText"] = false,
 		["isDeadOnly"] = false,
-		["scale"] = 75
+		["isAlways"] = false,
+		["scale"] = 75,
 	},
-	["IS_DC_SHIELD_DISABLED"] = false
+
+	["AOE_ADVISOR"] = {
+		["knownOnly"] = true,
+		["subInc"] = true,
+		["subIncOnlyCastTime"] = true,
+		["isCooldown"] = true,
+		["animate"] = true,
+		["isGroupWise"] = false,
+		["refresh"] = 800,
+
+		["config"] = {
+			["coh"] = {
+				["enable"] = true,
+				["thresh"] = 15000,
+			},
+			["poh"] = {
+				["enable"] = true,
+				["thresh"] = 20000,
+			},
+			["ch"] = {
+				["enable"] = true,
+				["thresh"] = 15000,
+			},
+			["wg"] = {
+				["enable"] = true,
+				["thresh"] = 15000,
+			},
+			["tq"] = {
+				["enable"] = true,
+				["thresh"] = 15000,
+			},
+			["lod"] = {
+				["enable"] = true,
+				["thresh"] = 8000,
+			},
+			["hr"] = {
+				["enable"] = false,
+				["thresh"] = 10000,
+			},
+			["cb"] = {
+				["enable"] = false,
+				["thresh"] = 10000,
+			},
+		},
+
+	},
+
+	["IS_DC_SHIELD_DISABLED"] = false,
+	["IS_USE_BUTTON_FACADE"] = false,
+	["IS_SHARE"] = true,
+	["IS_READY_CHECK_DISABLED"] = false,
 };
+
+
 
 local VUHDO_DEFAULT_CU_DE_STORED_SETTINGS = {
 	["isIcon"] = true,
 	["isColor"] = false,
-	--	["SOUND"] = "",
+--	["SOUND"] = "",
 	["animate"] = true,
 	["timer"] = true,
-	["isStacks"] = true
+	["isStacks"] = true,
+	["isAliveTime"] = false,
+	["isFullDuration"] = false,
 
-	--	["color"] = {
-	--		["R"] = 0.6,
-	--		["G"] = 0.3,
-	--		["B"] = 0,
-	--		["O"] = 1,
-	--		["TR"] = 0.8,
-	--		["TG"] = 0.5,
-	--		["TB"] = 0,
-	--		["TO"] = 1,
-	--		["useText"] = true,
-	--		["useBackground"] = true,
-	--		["useOpacity"] = true,
-	--	},
+--	["color"] = {
+--		["R"] = 0.6,
+--		["G"] = 0.3,
+--		["B"] = 0,
+--		["O"] = 1,
+--		["TR"] = 0.8,
+--		["TG"] = 0.5,
+--		["TB"] = 0,
+--		["TO"] = 1,
+--		["useText"] = true,
+--		["useBackground"] = true,
+--		["useOpacity"] = true,
+--	},
 };
+
+
 
 VUHDO_DEFAULT_POWER_TYPE_COLORS = {
-	[VUHDO_UNIT_POWER_MANA] = {
-		["R"] = 0,
-		["G"] = 0,
-		["B"] = 1,
-		["O"] = 1,
-		["TR"] = 0,
-		["TG"] = 0,
-		["TB"] = 1,
-		["TO"] = 1,
-		["useBackground"] = true,
-		["useOpacity"] = true,
-		["useText"] = true
-	},
-	[VUHDO_UNIT_POWER_RAGE] = {
-		["R"] = 1,
-		["G"] = 0,
-		["B"] = 0,
-		["O"] = 1,
-		["TR"] = 1,
-		["TG"] = 0,
-		["TB"] = 0,
-		["TO"] = 1,
-		["useBackground"] = true,
-		["useOpacity"] = true,
-		["useText"] = true
-	},
-	[VUHDO_UNIT_POWER_FOCUS] = {
-		["R"] = 1,
-		["G"] = 0.5,
-		["B"] = 0.25,
-		["O"] = 1,
-		["TR"] = 1,
-		["TG"] = 0.5,
-		["TB"] = 0.25,
-		["TO"] = 1,
-		["useBackground"] = true,
-		["useOpacity"] = true,
-		["useText"] = true
-	},
-	[VUHDO_UNIT_POWER_ENERGY] = {
-		["R"] = 1,
-		["G"] = 1,
-		["B"] = 0,
-		["O"] = 1,
-		["TR"] = 1,
-		["TG"] = 1,
-		["TB"] = 0,
-		["TO"] = 1,
-		["useBackground"] = true,
-		["useOpacity"] = true,
-		["useText"] = true
-	},
-	[VUHDO_UNIT_POWER_HAPPINESS] = {
-		["R"] = 0,
-		["G"] = 1,
-		["B"] = 1,
-		["O"] = 1,
-		["TR"] = 0,
-		["TG"] = 1,
-		["TB"] = 1,
-		["TO"] = 1,
-		["useBackground"] = true,
-		["useOpacity"] = true,
-		["useText"] = true
-	},
-	[VUHDO_UNIT_POWER_RUNES] = {
-		["R"] = 0.5,
-		["G"] = 0.5,
-		["B"] = 0.5,
-		["O"] = 1,
-		["TR"] = 0.5,
-		["TG"] = 0.5,
-		["TB"] = 0.5,
-		["TO"] = 1,
-		["useBackground"] = true,
-		["useOpacity"] = true,
-		["useText"] = true
-	}
+	[VUHDO_UNIT_POWER_MANA]      = VUHDO_makeFullColor(0,   0,   1,    1,   0,   0,   1,    1),
+	[VUHDO_UNIT_POWER_RAGE]      = VUHDO_makeFullColor(1,   0,   0,    1,   1,   0,   0,    1),
+	[VUHDO_UNIT_POWER_FOCUS]     = VUHDO_makeFullColor(1,   0.5, 0.25, 1,   1,   0.5, 0.25, 1),
+	[VUHDO_UNIT_POWER_ENERGY]    = VUHDO_makeFullColor(1,   1,   0,    1,   1,   1,   0,    1),
+	[VUHDO_UNIT_POWER_HAPPINESS] = VUHDO_makeFullColor(0,   1,   1,    1,   0,   1,   1,    1),
+	[VUHDO_UNIT_POWER_RUNES]     = VUHDO_makeFullColor(0.5, 0.5, 0.5,  1,   0.5, 0.5, 0.5,  1),
 };
+
+
+
+--
+local function VUHDO_convertToTristate(aBoolean, aTrueVal, aFalseVal)
+	if (aBoolean == nil or aBoolean == false) then
+		return aFalseVal;
+	elseif (aBoolean == true) then
+		return aTrueVal;
+	else
+		return aBoolean;
+	end
+end
+
+
 
 --
 function VUHDO_loadDefaultConfig()
 	local tClass;
-	local tShowAbsorbsUnset;
-	_, tClass = UnitClass("player");
+	 _, tClass = UnitClass("player");
 
 	if (VUHDO_CONFIG == nil) then
-		tShowAbsorbsUnset = true;
-		VUHDO_CONFIG = VUHDO_deepCopyTable(VUHDO_DEFAULT_CONFIG);
+		VUHDO_CONFIG = VUHDO_decompressOrCopy(VUHDO_DEFAULT_CONFIG);
 
 		if (VUHDO_DEFAULT_RANGE_SPELLS[tClass] ~= nil) then
 			VUHDO_CONFIG["RANGE_SPELL"] = VUHDO_DEFAULT_RANGE_SPELLS[tClass];
 			VUHDO_CONFIG["RANGE_PESSIMISTIC"] = false;
 		end
-	else
-		tShowAbsorbsUnset = (VUHDO_CONFIG["SHOW_ABSORBS"] == nil);
 	end
+
+	VUHDO_CONFIG["BLIZZ_UI_HIDE_PLAYER"] = VUHDO_convertToTristate(VUHDO_CONFIG["BLIZZ_UI_HIDE_PLAYER"], 3, 2);
+	VUHDO_CONFIG["BLIZZ_UI_HIDE_PARTY"] = VUHDO_convertToTristate(VUHDO_CONFIG["BLIZZ_UI_HIDE_PARTY"], 3, 2);
+	VUHDO_CONFIG["BLIZZ_UI_HIDE_TARGET"] = VUHDO_convertToTristate(VUHDO_CONFIG["BLIZZ_UI_HIDE_TARGET"], 3, 2);
+	VUHDO_CONFIG["BLIZZ_UI_HIDE_PET"] = VUHDO_convertToTristate(VUHDO_CONFIG["BLIZZ_UI_HIDE_PET"], 3, 2);
+	VUHDO_CONFIG["BLIZZ_UI_HIDE_FOCUS"] = VUHDO_convertToTristate(VUHDO_CONFIG["BLIZZ_UI_HIDE_FOCUS"], 3, 2);
+	VUHDO_CONFIG["BLIZZ_UI_HIDE_RAID"] = VUHDO_convertToTristate(VUHDO_CONFIG["BLIZZ_UI_HIDE_RAID"], 3, 2);
+	VUHDO_CONFIG["BLIZZ_UI_HIDE_RAID_MGR"] = VUHDO_convertToTristate(VUHDO_CONFIG["BLIZZ_UI_HIDE_RAID_MGR"], 3, 2);
 
 	VUHDO_CONFIG = VUHDO_ensureSanity("VUHDO_CONFIG", VUHDO_CONFIG, VUHDO_DEFAULT_CONFIG);
+	VUHDO_DEFAULT_CONFIG = VUHDO_compressAndPackTable(VUHDO_DEFAULT_CONFIG);
 
-	-- Use loader flag, not _G.UnitGetTotalAbsorbs (must not auto-enable on fake global).
-	if (VUHDO_IS_NATIVE_ABSORBS and tShowAbsorbsUnset) then
-		VUHDO_CONFIG["SHOW_ABSORBS"] = true;
+	if ((VUHDO_CONFIG["VERSION"] or 1) < 4) then
+		VUHDO_CONFIG["IS_SHARE"] = true;
+		VUHDO_CONFIG["VERSION"] = 4;
 	end
 
-	-- One-shot flag: previous default was 1500 → bump once to 3000.
-	-- Without the flag, every login/profile load remapped intentional 1500 again.
-	if (VUHDO_CONFIG["ABSORB_REFRESH_MS_MIGRATED_3000"] ~= true) then
-		if (VUHDO_CONFIG["ABSORB_REFRESH_MS"] == 1500) then
-			VUHDO_CONFIG["ABSORB_REFRESH_MS"] = 3000;
-		end
-		VUHDO_CONFIG["ABSORB_REFRESH_MS_MIGRATED_3000"] = true;
-	end
+	-- 5.x - MoP
+	VUHDO_addCustomSpellIds(20,
 
-	if (VUHDO_CONFIG["CUSTOM_DEBUFF"].version == nil or VUHDO_CONFIG["CUSTOM_DEBUFF"].version < 2) then
-		VUHDO_CONFIG["CUSTOM_DEBUFF"].version = 2;
-		VUHDO_addCustomSpellIds( -- WotLK
-		48920, -- Drak'Tharon Keep - Grievous Bite
-		23965, -- Utgarde Keep - Frost Tomb
-		48261, -- Utgarde Pinnacle - Impale
-		-- Naxx
-		28622, -- Maexxna - Web Wrap
-		55550, -- Razuvious - Jagged Knife
-		27808, -- Kel'Thuzad - Frost Blast
-		-- Ulduar
-		63477, -- Ignis - Slag Pot
-		64234, -- XT-002 - Gravity Bomb
-		63018, -- XT-002 - Searing Light
-		64292, -- Kologarn - Stone Grip
-		64669, -- Auriaya - Feral Pounce
-		63666 -- Mimiron - Napalm Shell
-		);
-	end
+		--[[ Heart of Fear ]]
 
-	if (VUHDO_CONFIG["CUSTOM_DEBUFF"].version < 6) then
-		VUHDO_CONFIG["CUSTOM_DEBUFF"].version = 6;
+		--Imperial Vizier Zor'lok
+		122760, --Exhale
+		123812, --Pheromones of Zeal
+		122740, --Convert
+		122706, --Noise Cancelling
+		--Blade Lord Ta'yak
+		122949, --Unseen Strike
+		123474, --Overwhelming Assault
+		124783, --Storm Unleashed
+		123180, --Wind Step
+		--Garalon
+		122835, --Pheromones
+		123081, --Pungency
+		122774, --Crush (knocked down)
+		123423, --Weak Points
+		--123120, --Pheromone Trail
+		--Wind Lord Mel'jarak
+		121881, --Amber Prison
+		122055, --Residue
+		122064, --Corrosive Resin
+		--Amber-Shaper Un'sok
+		121949, --Parasitic Growth
+		122784, --Reshape Life
+		122064, --Corrosive Resin
+		--122504, --Burning Amber
+		--Grand Empress Shek'zeer
+		125390, --Fixate
+		123707, --Eyes of the Empress
+		123788, --Cry of Terror
+		124097, --Sticky Resin
+		125824, --Trapped!
+		124777, --Poison Bomb
+		124821, --Poison-Drenched Armor
+		124827, --Poison Fumes
+		124849, --Consuming Terror
+		124863, --Visions of Demise
+		123845, --Heart of Fear
+		123184, --Dissonance Field
+		125283, --Sha Corruption
+		--Trash
+		123417, --Dismantled Armor
+		123422, --Arterial Bleeding
+		123434, --Gouge Throat
+		123436, --Riposte
+		123497, --Gale Force Winds
+		123180, --Wind Step
+		123420, --Stunning Strike
+		125081, --Slam
+		125490, --Burning Sting
+		126901, --Mortal Rend
+		126912, --Grievous Whirl
 
-		VUHDO_addCustomSpellIds( -- ToC
-		67478, -- Impale
-		66406, -- Snobolled!
-		66869, -- Burning Bile
-		67618, -- Paralytic Toxin
-		67049, -- Incinerate Flesh
-		67297, -- Touch of Light
-		66001, -- Touch of Darkness
-		66013, -- Penetrating Cold
-		67861 -- Acid-Drenched Mandibles
-		);
-	end
+		--[[ Mogushan Vaults ]]
 
-	if (VUHDO_CONFIG["CUSTOM_DEBUFF"].version < 7) then
-		VUHDO_CONFIG["CUSTOM_DEBUFF"].version = 7;
+		-- Trash
+		118562, --Petrified
+		116596, --Smoke Bomb
+		116970, --Sundering Bite
+		121087, --Curse of Vitality
+		120670, --Pyroblast
+		116606, --Troll Rush
+		--The Stone Guard
+		130395, --Jasper Chains
+		130774, --Amethyst Pool
+		116038, --Jasper Petrification
+		115861, --Cobalt Petrification
+		116060, --Amethyst Petrification
+		116281, --Cobalt Mine Blast
+		125206, --Rend Flesh
+		116008, --Jade Petrification
+		--Feng The Accursed
+		131788, --Lightning Lash
+		116040, --Epicenter
+		116942, --Flaming Spear
+		116784, --Wildfire Spark
+		102464, --Arcane Shock
+		116417, --Arcane Resonance
+		116364, --Arcane Velocity
+		116374, --Lightning Charge
+		131792, --Shadowburn
+		--Gara'jal the Spiritbinder
+		122151, --Voodoo doll
+		117723, --Frail Soul
+		116260, --Crossed Over
+		116278, --Soul Sever
+		--The Spirit Kings
+		117708, --Maddening Shout
+		118303, --Fixate
+		118048, --Pillaged
+		118135, --Pinned Down
+		118047, --Pillage: Target
+		118163, --Robbed Blind
+		--Elegon
+		117878, --Overcharged
+		117949, --Closed circuit
+		117945, --Arcing Energy
+		132222, --Destabilizing Energies
+		--Will of the Emperor
+		116835, --Devastating Arc
+		132425, --Stomp
+		116525, --Focused Assault
+		116778, --Focused Defense
+		117485, --Impeding Thrust
+		116550, --Energizing Smash
+		116829, --Focused Energy
 
-		VUHDO_addCustomSpellIds( -- Ulduar
-		62283, -- Iron Roots
-		63134, -- Sara's Blessing
-		-- ToC
-		67475, -- Fire Bomb
-		68123, -- Legion Flame
-		67078, -- Mistress' Kiss
-		66283, -- Spinning Pain Spike
-		67847, -- Expose Weakness
-		-- ICC
-		69065, -- Impaled
-		70659, -- Necrotic Strike
-		72293, -- Mark of the Fallen Champion
-		72385, -- Boiling Blood
-		72409 -- Rune Blood
-		);
-	end
+		--[[ Sha of Anger ]]
 
-	if (VUHDO_CONFIG["CUSTOM_DEBUFF"].version < 9) then
-		VUHDO_CONFIG["CUSTOM_DEBUFF"].version = 9;
+		119626, --Aggressive Behavior
+		119488, --Unleashed Wrath
+		119610, --Bitter Thoughts
 
-		VUHDO_addCustomSpellIds( -- ICC
-		72273, -- Vile Gas
-		72219, -- Gastric Bloat
-		69278, -- Gas Spore
-		-- 72103, -- Inoculated
-		71224, -- Mutated Infection
-		72455, -- Gaseous Bloat
-		70447, -- Volatile Ooze Adhesive
-		72745 -- Mutated Plague
-		);
-	end
+		--[[ Terrace of Endless Spring ]]
 
-	if (VUHDO_CONFIG["CUSTOM_DEBUFF"].version < 10) then
-		VUHDO_CONFIG["CUSTOM_DEBUFF"].version = 10;
+		--Protector Kaolan
+		117519, --Touch of Sha
+		111850, --Lightning Prison: Targeted
+		117436, --Lightning Prison: Stunned
+		118191, --Corrupted Essence
+		117986, --Defiled Ground: Stacks
+		117235, --Purified
+		117283, --Cleansing Waters
+		117353, --Overwhelming Corruption
 
-		VUHDO_addCustomSpellIds( -- ICC
-		72999, -- Shadow Prison
-		72796, -- Glittering Sparks
-		71624, -- Delirious Slash
-		72638, -- Swarming Shadows
-		70986, -- Shroud of Sorrow
-		71340 -- Pact of the Darkfallen
-		);
-	end
+		--Tsulong
+		122768, --Dread Shadows
+		122777, --Nightmares
+		122752, --Shadow Breath
+		122789, --Sunbeam
+		123012, --Terrorize
+		123036, --Fright
+		122858, --Bathed in Light
 
-	if (VUHDO_CONFIG["CUSTOM_DEBUFF"].version < 11) then
-		VUHDO_CONFIG["CUSTOM_DEBUFF"].version = 11;
+		--Lei Shi
+		123121, --Spray
+		123705, --Scary Fog
 
-		VUHDO_addCustomSpellIds( -- ICC
-		70867 -- Essence of the Blood Queen
-		);
-	end
+		--Sha of Fear
+		119414, --Breath of Fear
+		129147, --Onimous Cackle
+		119983, --Dread Spray
+		120669, --Naked and Afraid
+		75683, --Waterspout
+		120629, --Huddle in Terror
+		120394, --Eternal Darkness
+		129189, --Sha Globe
+		119086, --Penetrating Bolt
+		119775  --Reaching Attack
 
-	if (VUHDO_CONFIG["CUSTOM_DEBUFF"].version < 12) then
-		VUHDO_CONFIG["CUSTOM_DEBUFF"].version = 12;
+	);
 
-		VUHDO_addCustomSpellIds( -- ICC
-		70751, -- Corrosion
-		70633, -- Gut Spray
-		70157, -- Ice Tomb
-		70106, -- Chilled to the Bone
-		69766, -- Instability
-		69649, -- Frost Breath
-		70126, -- Frost Beacon
-		70541, -- Infest
-		72754, -- Defile
-		68980 -- Harvest Soul
-		);
-	end
 
-	if (VUHDO_CONFIG["CUSTOM_DEBUFF"].version < 13) then
-		VUHDO_CONFIG["CUSTOM_DEBUFF"].version = 13;
+	VUHDO_addCustomSpellIds(21,
+		-- Jin'rokh
+		138006,
+		137399,
+		138732,
+		138349,
+		137371,
+		-- Horridon
+		136769,
+		136767,
+		136708,
+		136723,
+		136587,
+		136710,
+		136670,
+		136573,
+		136512,
+		136719,
+		136654,
+		140946,
+		-- Council of Elders
+		136922,
+		137084,
+		137641,
+		136878,
+		136857,
+		137650,
+		137359,
+		137972,
+		136860,
+		--Tortos
+		134030,
+		134920,
+		136751,
+		136753,
+		137633,
+		--Megaera
+		139822,
+		134396,
+		137731,
+		136892,
+		139909,
+		137746,
+		139843,
+		139840,
+		140179,
+		--Ji-Kun
+		138309,
+		138319,
+		140571,
+		134372,
+		--Durumu the Forgotten
+		133768,
+		133767,
+		136932,
+		134122,
+		134123,
+		134124,
+		133795,
+		133597,
+		133732,
+		133677,
+		133738,
+		133737,
+		133675,
+		134626,
+		--Primordius
+		140546,
+		136180,
+		136181,
+		136182,
+		136183,
+		136184,
+		136185,
+		136186,
+		136187,
+		136050,
+		--Dark Animus
+		138569,
+		138659,
+		138609,
+		138691,
+		136962,
+		138480,
+		--Iron Qon
+		134647,
+		136193,
+		135147,
+		134691,
+		135145,
+		136520,
+		137669,
+		137668,
+		137654,
+		136577,
+		136192,
+		--Twin Consorts
+		137440,
+		137417,
+		138306,
+		137408,
+		137360,
+		137375,
+		136722,
+		--Lei Shen
+		135695,
+		136295,
+		135000,
+		394514,
+		136543,
+		134821,
+		136326,
+		137176,
+		136853,
+		135153,
+		136914,
+		135001
+		--Ra-den
+	);
 
-		VUHDO_addCustomSpellIds( -- ICC
-		73912 -- Necrotic plague, Lich King
-		);
-	end
+	-- Siege of Orgrimmar
+	VUHDO_addCustomSpellIds(22,
+		--Trash
+		143828,
+		146452,
+		--Immerseus
+		143436,
+		143298,
+		--The Fallen Protectors
+		143962,
+		144397,
+		143009,
+		143198,
+		1776,
+		144365,
+		144176,
+		147383,
+		143424,
+		--Sha of Pride
+		144358,
+		144574,
+		--Galakras
+		147200,
+		146763,
+		147705,
+		147029,
+		--Iron Juggernaut
+		144459,
+		144467,
+		144498,
+		146325,
+		--Kor'kron Dark Shaman
+		17153,
+		144215,
+		144089,
+		143993,
+		144331,
+		144328,
+		144089,
+		--General Nazgrim
+		143494,
+		143638,
+		143480,
+		143882,
+		--Malkorok
+		142990,
+		142862,
+		142861,
+		143919,
+		--Spoils of Pandaria
+		145993,
+		144853,
+		142524,
+		146217,
+		145712,
+		--Thok the Bloodthirsty
+		143766,
+		143428,
+		143445,
+		143780,
+		143773,
+		143800,
+		143767,
+		143783,
+		--Siegecrafter Blackfuse
+		143385,
+		145444,
+		143856,
+		144466,
+		--Paragons of the Klaxxi
+		142931,
+		34940,
+		142315,
+		142929,
+		142668,
+		143974,
+		143735,
+		143275,
+		143278,
+		143339,
+		142948,
+		143702,
+		143358,
+		142808
+		--Garrosh Hellscream
+	);
 
-	local tName;
 	for _, tName in pairs(VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED"]) do
 		VUHDO_customDebuffsAddDefaultSettings(tName);
-		VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tName] =
-			VUHDO_ensureSanity("CUSTOM_DEBUFF.STORED_SETTINGS", VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tName],
-				VUHDO_DEFAULT_CU_DE_STORED_SETTINGS);
+		VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tName] = VUHDO_ensureSanity(
+			"CUSTOM_DEBUFF.STORED_SETTINGS",
+			VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tName],
+			VUHDO_DEFAULT_CU_DE_STORED_SETTINGS
+		);
 	end
 
 	if (VUHDO_POWER_TYPE_COLORS == nil) then
-		VUHDO_POWER_TYPE_COLORS = VUHDO_deepCopyTable(VUHDO_DEFAULT_POWER_TYPE_COLORS);
+		VUHDO_POWER_TYPE_COLORS = VUHDO_decompressOrCopy(VUHDO_DEFAULT_POWER_TYPE_COLORS);
 	end
-	VUHDO_POWER_TYPE_COLORS = VUHDO_ensureSanity("VUHDO_POWER_TYPE_COLORS", VUHDO_POWER_TYPE_COLORS,
-		VUHDO_DEFAULT_POWER_TYPE_COLORS);
+	VUHDO_POWER_TYPE_COLORS = VUHDO_ensureSanity("VUHDO_POWER_TYPE_COLORS", VUHDO_POWER_TYPE_COLORS, VUHDO_DEFAULT_POWER_TYPE_COLORS);
+	VUHDO_DEFAULT_POWER_TYPE_COLORS = VUHDO_compressAndPackTable(VUHDO_DEFAULT_POWER_TYPE_COLORS);
 end
+
+
 
 local VUHDO_DEFAULT_PANEL_SETUP = {
 	["RAID_ICON_FILTER"] = {
@@ -986,756 +1148,240 @@ local VUHDO_DEFAULT_PANEL_SETUP = {
 	["HOTS"] = {
 		["radioValue"] = 20,
 		["iconRadioValue"] = 2,
-		["stacksRadioValue"] = 3,
-		["font"] = "Interface\\AddOns\\VuhDo\\Fonts\\ariblk.ttf",
+		["stacksRadioValue"] = 2,
+
+		["TIMER_TEXT"] = {
+			["ANCHOR"] = "BOTTOMRIGHT",
+			["X_ADJUST"] = 25,
+			["Y_ADJUST"] = 0,
+			["SCALE"] = 60,
+			["FONT"] = "Interface\\AddOns\\VuhDo\\Fonts\\ariblk.ttf",
+			["USE_SHADOW"] = false,
+			["USE_OUTLINE"] = true,
+			["USE_MONO"] = false,
+		},
+
+		["COUNTER_TEXT"] = {
+			["ANCHOR"] = "TOPLEFT",
+			["X_ADJUST"] = -25,
+			["Y_ADJUST"] = 0,
+			["SCALE"] = 66,
+			["FONT"] = "Interface\\AddOns\\VuhDo\\Fonts\\ariblk.ttf",
+			["USE_SHADOW"] = false,
+			["USE_OUTLINE"] = true,
+			["USE_MONO"] = false,
+		},
 
 		["SLOTS"] = {
-			["firstFlood"] = true
+			["firstFlood"] = true,
 		},
 
 		["SLOTCFG"] = {
 			["firstFlood"] = true,
-			["1"] = {
-				["mine"] = true,
-				["others"] = false
-			},
-			["2"] = {
-				["mine"] = true,
-				["others"] = false
-			},
-			["3"] = {
-				["mine"] = true,
-				["others"] = false
-			},
-			["4"] = {
-				["mine"] = true,
-				["others"] = false
-			},
-			["5"] = {
-				["mine"] = true,
-				["others"] = false
-			},
-			["6"] = {
-				["mine"] = true,
-				["others"] = false
-			},
-			["7"] = {
-				["mine"] = true,
-				["others"] = false
-			},
-			["8"] = {
-				["mine"] = true,
-				["others"] = false
-			},
-			["9"] = {
-				["mine"] = true,
-				["others"] = false
-			}
+			["1"] = { ["mine"] = true, ["others"] = false, ["scale"] = 1 },
+			["2"] = { ["mine"] = true, ["others"] = false, ["scale"] = 1 },
+			["3"] = { ["mine"] = true, ["others"] = false, ["scale"] = 1 },
+			["4"] = { ["mine"] = true, ["others"] = false, ["scale"] = 1 },
+			["5"] = { ["mine"] = true, ["others"] = false, ["scale"] = 1 },
+			["6"] = { ["mine"] = true, ["others"] = false, ["scale"] = 1 },
+			["7"] = { ["mine"] = true, ["others"] = false, ["scale"] = 1 },
+			["8"] = { ["mine"] = true, ["others"] = false, ["scale"] = 1 },
+			["9"] = { ["mine"] = true, ["others"] = false, ["scale"] = 1 },
+			["10"] = { ["mine"] = true, ["others"] = false, ["scale"] = 1.5 },
 		},
 
 		["BARS"] = {
 			["radioValue"] = 1,
-			["width"] = 25
-		}
+			["width"] = 25,
+		},
 	},
 
 	["PANEL_COLOR"] = {
 		["TEXT"] = {
-			["TR"] = 1,
-			["TG"] = 1,
-			["TB"] = 1,
-			["TO"] = 1,
-			["useText"] = true
+			["TR"] = 1, ["TG"] = 0.82, ["TB"] = 0, ["TO"] = 1,
+			["useText"] = true,
+		},
+		["HEALTH_TEXT"] = {
+			["useText"] = false,
+			["TR"] = 1, ["TG"] = 0, ["TB"] = 0, ["TO"] = 1,
 		},
 		["BARS"] = {
-			["R"] = 0.7,
-			["G"] = 0.7,
-			["B"] = 0.7,
-			["O"] = 1,
-			["useBackground"] = true,
-			["useOpacity"] = true
+			["R"] = 0.7, ["G"] = 0.7, ["B"] = 0.7, ["O"] = 1,
+			["useBackground"] = true, ["useOpacity"] = true,
 		},
-		["classColorsName"] = false
+		["classColorsName"] = false,
 	},
 
 	["BAR_COLORS"] = {
 
-		["IRRELEVANT"] = {
-			["R"] = 0,
-			["G"] = 0,
-			["B"] = 0.4,
-			["O"] = 0.5,
-			["TR"] = 1,
-			["TG"] = 0.82,
-			["TB"] = 0,
-			["TO"] = 1,
-			["useText"] = false,
-			["useBackground"] = false,
-			["useOpacity"] = true
+		["TARGET"] = {
+			["TR"] = 1,	["TG"] = 1,	["TB"] = 1,	["TO"] = 1,
+			["R"] = 0,	["G"] = 1,	["B"] = 0,	["O"] = 1,
+			["useText"] = true, ["useBackground"] = true, ["useOpacity"] = true,
+			["modeText"] = 2, -- 1=enemy, 2=solid, 3=class color, 4=gradient
+			["modeBack"] = 1
 		},
 
+		["IRRELEVANT"] =  {
+			["R"] = 0, ["G"] = 0, ["B"] = 0.4, ["O"] = 0.2,
+			["TR"] = 1, ["TG"] = 0.82, ["TB"] = 0, ["TO"] = 1,
+			["useText"] = false, ["useBackground"] = false, ["useOpacity"] = true,
+		},
 		["INCOMING"] = {
-			["R"] = 0,
-			["G"] = 0,
-			["B"] = 0,
-			["O"] = 0.33,
-			["TR"] = 1,
-			["TG"] = 0.82,
-			["TB"] = 0,
-			["TO"] = 1,
-			["useText"] = false,
-			["useBackground"] = false,
-			["useOpacity"] = true
+			["R"] = 0, ["G"] = 0, ["B"] = 0, ["O"] = 0.33,
+			["TR"] = 1, ["TG"] = 0.82, ["TB"] = 0, ["TO"] = 1,
+			["useText"] = false, ["useBackground"] = false,	["useOpacity"] = true,
 		},
-
-		["INCOMING_OTHERS"] = {
-			["R"] = 0,
-			["G"] = 0.45,
-			["B"] = 0,
-			["O"] = 0.33,
-			["TR"] = 1,
-			["TG"] = 0.82,
-			["TB"] = 0,
-			["TO"] = 1,
-			["useText"] = false,
-			["useBackground"] = false,
-			["useOpacity"] = true
+		["SHIELD"] = {
+			["R"] = 0.35, ["G"] = 0.52, ["B"] = 1, ["O"] = 1,
+			["TR"] = 0.35, ["TG"] = 0.52, ["TB"] = 1, ["TO"] = 1,
+			["useText"] = false, ["useBackground"] = true,	["useOpacity"] = true,
 		},
-
-		["ABSORBS"] = {
-			["R"] = 0.66,
-			["G"] = 0.93,
-			["B"] = 1,
-			["O"] = 0.78,
-			["TR"] = 1,
-			["TG"] = 1,
-			["TB"] = 1,
-			["TO"] = 1,
-			["useText"] = false,
+		["DIRECTION"] = {
+			["R"] = 1, ["G"] = 0.4, ["B"] = 0.4, ["O"] = 1,
 			["useBackground"] = true,
-			["useOpacity"] = true
 		},
-
-		["ABSORBS_FULL"] = {
-			["R"] = 0.36,
-			["G"] = 0.72,
-			["B"] = 0.83,
-			["O"] = 0.42,
-			["TR"] = 1,
-			["TG"] = 1,
-			["TB"] = 1,
-			["TO"] = 1,
-			["useText"] = false,
-			["useBackground"] = true,
-			["useOpacity"] = true
-		},
-
-		["ABSORBS_OVER"] = {
-			["R"] = 0.2,
-			["G"] = 1,
-			["B"] = 1,
-			["O"] = 0.92,
-			["TR"] = 1,
-			["TG"] = 1,
-			["TB"] = 1,
-			["TO"] = 1,
-			["useText"] = false,
-			["useBackground"] = true,
-			["useOpacity"] = true
-		},
-
-		-- Ladder bands when ABSORB_COLOR_LADDER (absorb/max): 2–3× and 3×+.
-		["ABSORBS_X2"] = {
-			["R"] = 0.36,
-			["G"] = 0.55,
-			["B"] = 1,
-			["O"] = 0.92,
-			["TR"] = 1,
-			["TG"] = 1,
-			["TB"] = 1,
-			["TO"] = 1,
-			["useText"] = false,
-			["useBackground"] = true,
-			["useOpacity"] = true
-		},
-
-		["ABSORBS_X3"] = {
-			["R"] = 0.78,
-			["G"] = 0.42,
-			["B"] = 1,
-			["O"] = 0.92,
-			["TR"] = 1,
-			["TG"] = 1,
-			["TB"] = 1,
-			["TO"] = 1,
-			["useText"] = false,
-			["useBackground"] = true,
-			["useOpacity"] = true
-		},
-
-		-- Heal-absorb (Necrotic etc.) when UnitGetTotalHealAbsorbs exists (#19).
-		["HEAL_ABSORBS"] = {
-			["R"] = 0.55,
-			["G"] = 0.1,
-			["B"] = 0.8,
-			["O"] = 0.75,
-			["TR"] = 1,
-			["TG"] = 1,
-			["TB"] = 1,
-			["TO"] = 1,
-			["useText"] = false,
-			["useBackground"] = true,
-			["useOpacity"] = true
-		},
-
-		["EMERGENCY"] = {
-			["R"] = 1,
-			["G"] = 0,
-			["B"] = 0,
-			["O"] = 1,
-			["TR"] = 1,
-			["TG"] = 0.82,
-			["TB"] = 0,
-			["TO"] = 1,
-			["useText"] = true,
-			["useBackground"] = true,
-			["useOpacity"] = true
-		},
-
-		["NO_EMERGENCY"] = {
-			["R"] = 0,
-			["G"] = 0,
-			["B"] = 0.4,
-			["O"] = 1,
-			["TR"] = 1,
-			["TG"] = 0.82,
-			["TB"] = 0,
-			["TO"] = 1,
-			["useText"] = true,
-			["useBackground"] = true,
-			["useOpacity"] = true
-		},
-
-		["OFFLINE"] = {
-			["R"] = 0.298,
-			["G"] = 0.298,
-			["B"] = 0.298,
-			["O"] = 0.21,
-			["TR"] = 0.576,
-			["TG"] = 0.576,
-			["TB"] = 0.576,
-			["TO"] = 0.58,
-			["useText"] = true,
-			["useBackground"] = true,
-			["useOpacity"] = true
-		},
-
-		["DEAD"] = {
-			["R"] = 0.3,
-			["G"] = 0.3,
-			["B"] = 0.3,
-			["O"] = 0.5,
-			["TR"] = 0.5,
-			["TG"] = 0.5,
-			["TB"] = 0.5,
-			["TO"] = 1,
-			["useText"] = true,
-			["useBackground"] = true,
-			["useOpacity"] = true
-		},
-
+		["EMERGENCY"] = VUHDO_makeFullColor(1, 0, 0, 1,   1, 0.82, 0, 1),
+		["NO_EMERGENCY"] = VUHDO_makeFullColor(0, 0, 0.4, 1,   1, 0.82, 0, 1),
+		["OFFLINE"] = VUHDO_makeFullColor(0.298, 0.298, 0.298, 0.21,   0.576, 0.576, 0.576, 0.58),
+		["DEAD"] = VUHDO_makeFullColor(0.3, 0.3, 0.3, 0.5,   0.5, 0.5, 0.5, 1),
 		["OUTRANGED"] = {
-			["R"] = 0,
-			["G"] = 0,
-			["B"] = 0,
-			["O"] = 0.25,
-			["TR"] = 0,
-			["TG"] = 0,
-			["TB"] = 0,
-			["TO"] = 0.5,
-			["useText"] = false,
-			["useBackground"] = false,
-			["useOpacity"] = true
+			["R"] = 0, ["G"] = 0, ["B"] = 0, ["O"] = 0.25,
+			["TR"] = 0, ["TG"] = 0, ["TB"] = 0, ["TO"] = 0.5,
+			["useText"] = false, ["useBackground"] = false, ["useOpacity"] = true,
 		},
+		["TAPPED"] = VUHDO_makeFullColor(0.4, 0.4, 0.4, 1,   0.4, 0.4, 0.4, 1),
+		["TARGET_FRIEND"] = VUHDO_makeFullColor(0, 1, 0, 1,   0, 1, 0, 1),
+		["TARGET_NEUTRAL"] = VUHDO_makeFullColor(1, 1, 0, 1,   1, 1, 0, 1),
+		["TARGET_ENEMY"] = VUHDO_makeFullColor(1, 0, 0, 1,   1, 0, 0, 1),
 
-		["DEBUFF" .. VUHDO_DEBUFF_TYPE_NONE] = {
-			["useText"] = false,
-			["useBackground"] = false,
-			["useOpacity"] = false
+		["DEBUFF" .. VUHDO_DEBUFF_TYPE_NONE] =  {
+			["useText"] = false, ["useBackground"] = false, ["useOpacity"] = false,
 		},
-
-		["DEBUFF" .. VUHDO_DEBUFF_TYPE_POISON] = {
-			["R"] = 0,
-			["G"] = 0.592,
-			["B"] = 0.8,
-			["O"] = 1,
-			["TR"] = 0,
-			["TG"] = 1,
-			["TB"] = 0.686,
-			["TO"] = 1,
-			["useText"] = true,
-			["useBackground"] = true,
-			["useOpacity"] = true
-		},
-
-		["DEBUFF" .. VUHDO_DEBUFF_TYPE_DISEASE] = {
-			["R"] = 0.8,
-			["G"] = 0.4,
-			["B"] = 0.4,
-			["O"] = 1,
-			["TR"] = 1,
-			["TG"] = 0,
-			["TB"] = 0,
-			["TO"] = 1,
-			["useText"] = true,
-			["useBackground"] = true,
-			["useOpacity"] = true
-		},
-
-		["DEBUFF" .. VUHDO_DEBUFF_TYPE_CURSE] = {
-			["R"] = 0.7,
-			["G"] = 0,
-			["B"] = 0.7,
-			["O"] = 1,
-			["TR"] = 1,
-			["TG"] = 0,
-			["TB"] = 1,
-			["TO"] = 1,
-			["useText"] = true,
-			["useBackground"] = true,
-			["useOpacity"] = true
-		},
-
-		["DEBUFF" .. VUHDO_DEBUFF_TYPE_MAGIC] = {
-			["R"] = 0.4,
-			["G"] = 0.4,
-			["B"] = 0.8,
-			["O"] = 1,
-			["TR"] = 0.329,
-			["TG"] = 0.957,
-			["TB"] = 1,
-			["TO"] = 1,
-			["useText"] = true,
-			["useBackground"] = true,
-			["useOpacity"] = true
-		},
-
-		["DEBUFF" .. VUHDO_DEBUFF_TYPE_CUSTOM] = {
-			["R"] = 0.6,
-			["G"] = 0.3,
-			["B"] = 0,
-			["O"] = 1,
-			["TR"] = 0.8,
-			["TG"] = 0.5,
-			["TB"] = 0,
-			["TO"] = 1,
-			["useText"] = true,
-			["useBackground"] = true,
-			["useOpacity"] = true
-		},
-
-		["CHARMED"] = {
-			["R"] = 0.51,
-			["G"] = 0.082,
-			["B"] = 0.263,
-			["O"] = 1,
-			["TR"] = 1,
-			["TG"] = 0.31,
-			["TB"] = 0.31,
-			["TO"] = 1,
-			["useText"] = true,
-			["useBackground"] = true,
-			["useOpacity"] = true
-		},
+		["DEBUFF" .. VUHDO_DEBUFF_TYPE_POISON] = VUHDO_makeFullColor(0, 0.592, 0.8, 1,   0, 1, 0.686, 1),
+		["DEBUFF" .. VUHDO_DEBUFF_TYPE_DISEASE] = VUHDO_makeFullColor(0.8, 0.4, 0.4, 1,   1, 0, 0, 1),
+		["DEBUFF" .. VUHDO_DEBUFF_TYPE_CURSE] = VUHDO_makeFullColor(0.7, 0, 0.7, 1,   1, 0, 1, 1),
+		["DEBUFF" .. VUHDO_DEBUFF_TYPE_MAGIC] = VUHDO_makeFullColor(0.4, 0.4, 0.8, 1,   0.329, 0.957, 1, 1),
+		["DEBUFF" .. VUHDO_DEBUFF_TYPE_CUSTOM] = VUHDO_makeFullColor(0.6, 0.3, 0, 1,   0.8, 0.5, 0, 1),
+		["CHARMED"] = VUHDO_makeFullColor(0.51, 0.082, 0.263, 1,   1, 0.31, 0.31, 1),
 
 		["BAR_FRAMES"] = {
-			["R"] = 0,
-			["G"] = 0,
-			["B"] = 0,
-			["O"] = 0.7,
-			["useBackground"] = true,
-			["useOpacity"] = true
+			["R"] = 0, ["G"] = 0, ["B"] = 0, ["O"] = 0.7,
+			["useBackground"] = true, ["useOpacity"] = true,
 		},
 
 		["OVERHEAL_TEXT"] = {
-			["TR"] = 0.8,
-			["TG"] = 1,
-			["TB"] = 0.8,
-			["TO"] = 1,
-			["useText"] = true,
-			["useOpacity"] = true
+			["TR"] = 0.8, ["TG"] = 1, ["TB"] = 0.8, ["TO"] = 1,
+			["useText"] = true, ["useOpacity"] = true,
 		},
 
 		["HOTS"] = {
 			["useColorText"] = true,
 			["useColorBack"] = true,
 			["isFadeOut"] = false,
-			["showShieldAbsorb"] = false,
-
-			["TEXT"] = {
-				["shadow"] = false,
-				["outline"] = true
-			},
-
+			["isFlashWhenLow"] = false,
+			["showShieldAbsorb"] = true,
+			["isPumpDivineAegis"] = false,
 			["WARNING"] = {
-				["R"] = 0.5,
-				["G"] = 0.2,
-				["B"] = 0.2,
-				["O"] = 1,
-				["TR"] = 1,
-				["TG"] = 0.6,
-				["TB"] = 0.6,
-				["TO"] = 1,
-				["useText"] = true,
-				["useBackground"] = true,
-				["lowSecs"] = 3,
-				["enabled"] = false
-			}
+				["R"] = 0.5, ["G"] = 0.2,	["B"] = 0.2, ["O"] = 1,
+				["TR"] = 1,	["TG"] = 0.6,	["TB"] = 0.6,	["TO"] = 1,
+				["useText"] = true,	["useBackground"] = true,
+				["lowSecs"] = 3, ["enabled"] = false,
+			},
 		},
 
-		["HOT1"] = {
-			["R"] = 1,
-			["G"] = 0.3,
-			["B"] = 0.3,
-			["O"] = 1,
-			["TR"] = 1,
-			["TG"] = 0.6,
-			["TB"] = 0.6,
-			["TO"] = 1,
-			["useBackground"] = true,
-			["useText"] = true,
-			["isFullDuration"] = false,
-			["countdownMode"] = 1
-		},
-
-		["HOT2"] = {
-			["R"] = 1,
-			["G"] = 1,
-			["B"] = 0.3,
-			["O"] = 1,
-			["TR"] = 1,
-			["TG"] = 1,
-			["TB"] = 0.6,
-			["TO"] = 1,
-			["useBackground"] = true,
-			["useText"] = true,
-			["isFullDuration"] = false,
-			["countdownMode"] = 1
-		},
-
-		["HOT3"] = {
-			["R"] = 1,
-			["G"] = 1,
-			["B"] = 1,
-			["O"] = 1,
-			["TR"] = 1,
-			["TG"] = 1,
-			["TB"] = 1,
-			["TO"] = 1,
-			["useBackground"] = true,
-			["useText"] = true,
-			["isFullDuration"] = false,
-			["countdownMode"] = 1
-		},
-
-		["HOT4"] = {
-			["R"] = 0.3,
-			["G"] = 0.3,
-			["B"] = 1,
-			["O"] = 1,
-			["TR"] = 0.6,
-			["TG"] = 0.6,
-			["TB"] = 1,
-			["TO"] = 1,
-			["useBackground"] = true,
-			["useText"] = true,
-			["isFullDuration"] = false,
-			["countdownMode"] = 1
-		},
-
-		["HOT5"] = {
-			["R"] = 1,
-			["G"] = 0.3,
-			["B"] = 1,
-			["O"] = 1,
-			["TR"] = 1,
-			["TG"] = 0.6,
-			["TB"] = 1,
-			["TO"] = 1,
-			["useBackground"] = true,
-			["useText"] = true,
-			["isFullDuration"] = false,
-			["countdownMode"] = 1
-		},
+		["HOT1"] = VUHDO_makeHotColor(1, 0.3, 0.3, 1,   1, 0.6, 0.6, 1),
+		["HOT2"] = VUHDO_makeHotColor(1, 1, 0.3, 1,   1, 1, 0.6, 1),
+		["HOT3"] = VUHDO_makeHotColor(1, 1, 1, 1,   1, 1, 1, 1),
+		["HOT4"] = VUHDO_makeHotColor(0.3, 0.3, 1, 1,   0.6, 0.6, 1, 1),
+		["HOT5"] = VUHDO_makeHotColor(1, 0.3, 1, 1,   1, 0.6, 1, 1),
 
 		["HOT6"] = {
-			["R"] = 1,
-			["G"] = 1,
-			["B"] = 1,
-			["O"] = 0.75,
-			["useBackground"] = true
+			["R"] = 1, ["G"] = 1, ["B"] = 1, ["O"] = 0.75,
+			["useBackground"] = true,
 		},
 
 		["HOT7"] = {
-			["R"] = 1,
-			["G"] = 1,
-			["B"] = 1,
-			["O"] = 0.75,
-			["useBackground"] = true
+			["R"] = 1, ["G"] = 1, ["B"] = 1, ["O"] = 0.75,
+			["useBackground"] = true,
 		},
 
 		["HOT8"] = {
-			["R"] = 1,
-			["G"] = 1,
-			["B"] = 1,
-			["O"] = 0.75,
-			["useBackground"] = true
+			["R"] = 1, ["G"] = 1, ["B"] = 1, ["O"] = 0.75,
+			["useBackground"] = true,
 		},
 
-		["HOT9"] = {
-			["R"] = 0.3,
-			["G"] = 1,
-			["B"] = 1,
-			["O"] = 1,
-			["TR"] = 0.6,
-			["TG"] = 1,
-			["TB"] = 1,
-			["TO"] = 1,
-			["useBackground"] = true,
-			["useText"] = true,
-			["isFullDuration"] = false,
-			["countdownMode"] = 1
-		},
+		["HOT9"] = VUHDO_makeHotColor(0.3, 1, 1, 1,   0.6, 1, 1, 1),
+		["HOT10"] = VUHDO_makeHotColor(0.3, 1, 0.3, 1,   0.6, 1, 0.3, 1),
 
-		["HOT_CHARGE_2"] = {
-			["R"] = 1,
-			["G"] = 1,
-			["B"] = 0.3,
-			["O"] = 1,
-			["TR"] = 1,
-			["TG"] = 1,
-			["TB"] = 0.6,
-			["TO"] = 1,
-			["useBackground"] = true,
-			["useText"] = true
-		},
-
-		["HOT_CHARGE_3"] = {
-			["R"] = 0.3,
-			["G"] = 1,
-			["B"] = 0.3,
-			["O"] = 1,
-			["TR"] = 0.6,
-			["TG"] = 1,
-			["TB"] = 0.6,
-			["TO"] = 1,
-			["useBackground"] = true,
-			["useText"] = true
-		},
-
-		["HOT_CHARGE_4"] = {
-			["R"] = 0.8,
-			["G"] = 0.8,
-			["B"] = 0.8,
-			["O"] = 1,
-			["TR"] = 1,
-			["TG"] = 1,
-			["TB"] = 1,
-			["TO"] = 1,
-			["useBackground"] = true,
-			["useText"] = true
-		},
+		["HOT_CHARGE_2"] = VUHDO_makeFullColorWoOpacity(1, 1, 0.3, 1,   1, 1, 0.6, 1),
+		["HOT_CHARGE_3"] = VUHDO_makeFullColorWoOpacity(0.3, 1, 0.3, 1,   0.6, 1, 0.6, 1),
+		["HOT_CHARGE_4"] = VUHDO_makeFullColorWoOpacity(0.8, 0.8, 0.8, 1,   1, 1, 1, 1),
 
 		["useDebuffIcon"] = false,
+		["useDebuffIconBossOnly"] = true,
 
 		["RAID_ICONS"] = {
 			["enable"] = false,
 			["filterOnly"] = false,
 
-			["3"] = {
-				["TG"] = 0.674,
-				["R"] = 0.788,
-				["TB"] = 0.921,
-				["G"] = 0.290,
-				["TR"] = 1,
-				["TO"] = 1,
-				["B"] = 0.8,
-				["useBackground"] = true,
-				["O"] = 1,
-				["useText"] = true
-			},
-			["2"] = {
-				["TG"] = 0.827,
-				["R"] = 1,
-				["TB"] = 0.419,
-				["G"] = 0.513,
-				["TR"] = 1,
-				["TO"] = 1,
-				["B"] = 0.039,
-				["useBackground"] = true,
-				["O"] = 1,
-				["useText"] = true
-			},
-			["5"] = {
-				["TG"] = 0.870,
-				["R"] = 0.466,
-				["TB"] = 1,
-				["G"] = 0.717,
-				["TR"] = 0.725,
-				["TO"] = 1,
-				["B"] = 0.8,
-				["useBackground"] = true,
-				["O"] = 1,
-				["useText"] = true
-			},
-			["4"] = {
-				["TG"] = 1,
-				["R"] = 0,
-				["TB"] = 0.698,
-				["G"] = 0.8,
-				["TR"] = 0.698,
-				["TO"] = 1,
-				["B"] = 0.015,
-				["useBackground"] = true,
-				["O"] = 1,
-				["useText"] = true
-			},
-			["7"] = {
-				["TG"] = 0.627,
-				["R"] = 0.8,
-				["TB"] = 0.619,
-				["G"] = 0.184,
-				["TR"] = 1,
-				["TO"] = 1,
-				["B"] = 0.129,
-				["useBackground"] = true,
-				["O"] = 1,
-				["useText"] = true
-			},
-			["6"] = {
-				["TG"] = 0.831,
-				["R"] = 0.121,
-				["TB"] = 1,
-				["G"] = 0.690,
-				["TR"] = 0.662,
-				["TO"] = 1,
-				["B"] = 0.972,
-				["useBackground"] = true,
-				["O"] = 1,
-				["useText"] = true
-			},
-			["8"] = {
-				["TG"] = 0.231,
-				["R"] = 0.847,
-				["TB"] = 0.231,
-				["G"] = 0.866,
-				["TR"] = 0.231,
-				["TO"] = 1,
-				["B"] = 0.890,
-				["useBackground"] = true,
-				["O"] = 1,
-				["useText"] = true
-			},
-			["1"] = {
-				["TG"] = 1,
-				["R"] = 1,
-				["TB"] = 0.607,
-				["G"] = 0.976,
-				["TR"] = 0.980,
-				["TO"] = 1,
-				["useBackground"] = true,
-				["useText"] = true,
-				["O"] = 1,
-				["B"] = 0.305
-			}
+			["1"] = VUHDO_makeFullColorWoOpacity(1, 0.976, 0.305, 1,   0.980,	1, 0.607, 1),
+			["2"] = VUHDO_makeFullColorWoOpacity(1, 0.513, 0.039, 1,   1, 0.827, 0.419, 1),
+			["3"] = VUHDO_makeFullColorWoOpacity(0.788, 0.290, 0.8, 1,   1, 0.674, 0.921, 1),
+			["4"] = VUHDO_makeFullColorWoOpacity(0, 0.8, 0.015, 1,   0.698, 1, 0.698, 1),
+			["5"] = VUHDO_makeFullColorWoOpacity(0.466, 0.717, 0.8, 1,   0.725, 0.870, 1, 1),
+			["6"] = VUHDO_makeFullColorWoOpacity(0.121, 0.690, 0.972, 1,   0.662, 0.831, 1, 1),
+			["7"] = VUHDO_makeFullColorWoOpacity(0.8, 0.184, 0.129, 1,   1, 0.627, 0.619, 1),
+			["8"] = VUHDO_makeFullColorWoOpacity(0.847, 0.866, 0.890, 1,   0.231, 0.231, 0.231, 1),
 		},
 
-		["CLUSTER_FAIR"] = {
-			["R"] = 0.8,
-			["G"] = 0.8,
-			["B"] = 0,
-			["O"] = 1,
-			["TR"] = 1,
-			["TG"] = 1,
-			["TB"] = 0,
-			["TO"] = 1,
-			["useBackground"] = true,
-			["useText"] = true
-		},
-
-		["CLUSTER_GOOD"] = {
-			["R"] = 0,
-			["G"] = 0.8,
-			["B"] = 0,
-			["O"] = 1,
-			["TR"] = 0,
-			["TG"] = 1,
-			["TB"] = 0,
-			["TO"] = 1,
-			["useBackground"] = true,
-			["useText"] = true
-		},
+		["CLUSTER_FAIR"] = VUHDO_makeFullColorWoOpacity(0.8, 0.8, 0, 1,   1, 1, 0, 1),
+		["CLUSTER_GOOD"] = VUHDO_makeFullColorWoOpacity(0, 0.8, 0, 1,   0, 1, 0, 1),
 
 		["GCD_BAR"] = {
-			["R"] = 0.4,
-			["G"] = 0.4,
-			["B"] = 0.4,
-			["O"] = 0.5,
-			["useBackground"] = true
+			["R"] = 0.4, ["G"] = 0.4, ["B"] = 0.4, ["O"] = 0.5,
+			["useBackground"] = true,
 		},
 
 		["LIFE_LEFT"] = {
 			["LOW"] = {
-				["R"] = 1,
-				["G"] = 0,
-				["B"] = 0,
-				["O"] = 1,
-				["useBackground"] = true
+				["R"] = 1, ["G"] = 0, ["B"] = 0, ["O"] = 1,
+				["useBackground"] = true,
 			},
 			["FAIR"] = {
-				["R"] = 1,
-				["G"] = 1,
-				["B"] = 0,
-				["O"] = 1,
-				["useBackground"] = true
+				["R"] = 1, ["G"] = 1, ["B"] = 0, ["O"] = 1,
+				["useBackground"] = true,
 			},
 			["GOOD"] = {
-				["R"] = 0,
-				["G"] = 1,
-				["B"] = 0,
-				["O"] = 1,
-				["useBackground"] = true
-			}
+				["R"] = 0, ["G"] = 1, ["B"] = 0, ["O"] = 1,
+				["useBackground"] = true,
+			},
 		},
 
 		["THREAT"] = {
 			["HIGH"] = {
-				["R"] = 1,
-				["G"] = 0,
-				["B"] = 1,
-				["O"] = 1,
-				["useBackground"] = true
+				["R"] = 1, ["G"] = 0, ["B"] = 1, ["O"] = 1,
+				["useBackground"] = true,
 			},
 			["LOW"] = {
-				["R"] = 0,
-				["G"] = 1,
-				["B"] = 1,
-				["O"] = 1,
-				["useBackground"] = true
-			}
-		}
-	} -- BAR_COLORS
+				["R"] = 0, ["G"] = 1, ["B"] = 1, ["O"] = 1,
+				["useBackground"] = true,
+			},
+		},
+	}, -- BAR_COLORS
 };
 
+
+
+--
 local VUHDO_DEFAULT_PER_PANEL_SETUP = {
 	["HOTS"] = {
 		["size"] = 76,
-		["textSize"] = 100
 	},
 	["MODEL"] = {
 		["ordering"] = VUHDO_ORDERING_STRICT,
 		["sort"] = VUHDO_SORT_RAID_UNITID,
-		["isReverse"] = false
+		["isReverse"] = false,
 	},
 
 	["POSITION"] = {
@@ -1746,8 +1392,8 @@ local VUHDO_DEFAULT_PER_PANEL_SETUP = {
 		["growth"] = "TOPLEFT",
 		["width"] = 200,
 		["height"] = 200,
-		["scale"] = 1
-	},
+		["scale"] = 1,
+	};
 
 	["SCALING"] = {
 		["columnSpacing"] = 5,
@@ -1757,18 +1403,20 @@ local VUHDO_DEFAULT_PER_PANEL_SETUP = {
 		["borderGapY"] = 5,
 
 		["barWidth"] = 75,
-		["barHeight"] = 25,
+		["barHeight"] = 28,
 
 		["showHeaders"] = true,
-		["headerHeight"] = 20,
-		["headerWidth"] = 33,
+		["headerHeight"] = 12,
+		["headerWidth"] = 100,
 		["headerSpacing"] = 5,
 
-		["manaBarHeight"] = 3,
+		["manaBarHeight"] = 6,
+		["sideLeftWidth"] = 6,
+		["sideRightWidth"] = 6,
 
 		["maxColumnsWhenStructured"] = 8,
 		["maxRowsWhenLoose"] = 6,
-		["ommitEmptyWhenStructured"] = false,
+		["ommitEmptyWhenStructured"] = true,
 		["isPlayerOnTop"] = true,
 
 		["showTarget"] = false,
@@ -1778,7 +1426,10 @@ local VUHDO_DEFAULT_PER_PANEL_SETUP = {
 		["showTot"] = false,
 		["totSpacing"] = 3,
 		["totWidth"] = 30,
-		["targetOrientation"] = 1,
+		["targetOrientation"] = 1;
+
+		["isTarClassColText"] = true,
+		["isTarClassColBack"] = false,
 
 		["arrangeHorizontal"] = false,
 		["alignBottom"] = false,
@@ -1787,8 +1438,6 @@ local VUHDO_DEFAULT_PER_PANEL_SETUP = {
 
 		["isDamFlash"] = true,
 		["damFlashFactor"] = 0.75,
-		["isSmooth"] = false,
-		["smoothSpeed"] = 2
 	},
 
 	["LIFE_TEXT"] = {
@@ -1796,7 +1445,8 @@ local VUHDO_DEFAULT_PER_PANEL_SETUP = {
 		["mode"] = VUHDO_LT_MODE_PERCENT,
 		["position"] = VUHDO_LT_POS_ABOVE,
 		["verbose"] = false,
-		["hideIrrelevant"] = false
+		["hideIrrelevant"] = false,
+		["showTotalHp"] = false;
 	},
 
 	["ID_TEXT"] = {
@@ -1804,75 +1454,44 @@ local VUHDO_DEFAULT_PER_PANEL_SETUP = {
 		["showClass"] = false,
 		["showTags"] = true,
 		["showPetOwners"] = true,
-		["position"] = "BOTTOMRIGHT+BOTTOMRIGHT"
+		["position"] = "BOTTOMRIGHT+BOTTOMRIGHT",
+		["xAdjust"] = 0.000001,
+		["yAdjust"] = 0.000001,
 	},
 
 	["PANEL_COLOR"] = {
 		["barTexture"] = "VuhDo - Polished Wood",
 
 		["BACK"] = {
-			["R"] = 0,
-			["G"] = 0,
-			["B"] = 0,
-			["O"] = 0.4,
-			["useBackground"] = true,
-			["useOpacity"] = true
+			["R"] = 0, ["G"] = 0, ["B"] = 0, ["O"] = 0.35,
+			["useBackground"] = true, ["useOpacity"] = true,
 		},
 
 		["BORDER"] = {
-			["R"] = 0,
-			["G"] = 0,
-			["B"] = 0,
-			["O"] = 0.46,
-			["useBackground"] = true,
-			["useOpacity"] = true,
-			["file"] = "Blizzard Tooltip",
+			["R"] = 0, ["G"] = 0, ["B"] = 0, ["O"] = 0.46,
+			["useBackground"] = true, ["useOpacity"] = true,
+			["file"] = "Interface\\Tooltips\\UI-Tooltip-Border",
 			["edgeSize"] = 8,
-			["insets"] = 1
+			["insets"] = 1,
 		},
 
 		["TEXT"] = {
-			["useText"] = true,
-			["useOpacity"] = true,
+			["useText"] = true, ["useOpacity"] = true,
 			["textSize"] = 10,
 			["textSizeLife"] = 8,
 			["maxChars"] = 0,
-			["outline"] = true
+			["outline"] = false,
+			["USE_SHADOW"] = true,
+			["USE_MONO"] = false,
 		},
 
 		["HEADER"] = {
-			["R"] = 0.6,
-			["G"] = 0.6,
-			["B"] = 0.6,
-			["O"] = 0.6,
-			["TR"] = 1,
-			["TG"] = 0.859,
-			["TB"] = 0.38,
-			["TO"] = 1,
-			["useText"] = true,
-			["useBackground"] = true,
-			["barTexture"] = "VuhDo - Concave, dark",
-			["textSize"] = 10
+			["R"] = 1, ["G"] = 1, ["B"] = 1, ["O"] = 0.4,
+			["TR"] = 1, ["TG"] = 0.859, ["TB"] = 0.38, ["TO"] = 1,
+			["useText"] = true, ["useBackground"] = true,
+			["barTexture"] = "LiteStepLite",
+			["textSize"] = 10,
 		},
-
-		["classColorsHeader"] = false,
-		["classColorsBackHeader"] = false,
-
-		["TARGET"] = {
-			["TR"] = 1,
-			["TG"] = 1,
-			["TB"] = 1,
-			["TO"] = 1,
-			["useText"] = true
-		},
-
-		["TOT"] = {
-			["TR"] = 1,
-			["TG"] = 1,
-			["TB"] = 1,
-			["TO"] = 1,
-			["useText"] = true
-		}
 	},
 
 	["TOOLTIP"] = {
@@ -1887,22 +1506,14 @@ local VUHDO_DEFAULT_PER_PANEL_SETUP = {
 		["SCALE"] = 1,
 
 		["BACKGROUND"] = {
-			["R"] = 0,
-			["G"] = 0,
-			["B"] = 0,
-			["O"] = 1,
-			["useBackground"] = true,
-			["useOpacity"] = true
+			["R"] = 0, ["G"] = 0, ["B"] = 0, ["O"] = 1,
+			["useBackground"] = true, ["useOpacity"] = true,
 		},
 
 		["BORDER"] = {
-			["R"] = 0,
-			["G"] = 0,
-			["B"] = 0,
-			["O"] = 1,
-			["useBackground"] = true,
-			["useOpacity"] = true
-		}
+			["R"] = 0, ["G"] = 0, ["B"] = 0, ["O"] = 1,
+			["useBackground"] = true, ["useOpacity"] = true,
+		},
 	},
 
 	["RAID_ICON"] = {
@@ -1910,7 +1521,7 @@ local VUHDO_DEFAULT_PER_PANEL_SETUP = {
 		["scale"] = 1,
 		["point"] = "TOP",
 		["xAdjust"] = 0,
-		["yAdjust"] = -20
+		["yAdjust"] = -20,
 	},
 
 	["OVERHEAL_TEXT"] = {
@@ -1918,57 +1529,50 @@ local VUHDO_DEFAULT_PER_PANEL_SETUP = {
 		["scale"] = 1,
 		["point"] = "LEFT",
 		["xAdjust"] = 0,
-		["yAdjust"] = 0
-	}
-}
+		["yAdjust"] = 0,
+	},
+
+	["frameStrata"] = "MEDIUM",
+};
+
+
 
 --
 function VUHDO_loadDefaultPanelSetup()
-	local tPanelNum;
 	local tAktPanel;
 
-	if (VUHDO_PANEL_SETUP == nil) then
-		VUHDO_PANEL_SETUP = VUHDO_deepCopyTable(VUHDO_DEFAULT_PANEL_SETUP);
+	if not VUHDO_PANEL_SETUP then
+		VUHDO_PANEL_SETUP = VUHDO_decompressOrCopy(VUHDO_DEFAULT_PANEL_SETUP);
 	end
 
-	for tPanelNum = 1, VUHDO_MAX_PANELS do
-		if (VUHDO_PANEL_SETUP[tPanelNum] == nil) then
-			VUHDO_PANEL_SETUP[tPanelNum] = VUHDO_deepCopyTable(VUHDO_DEFAULT_PER_PANEL_SETUP);
+	for tPanelNum = 1, 10 do -- VUHDO_MAX_PANELS
+		if not VUHDO_PANEL_SETUP[tPanelNum] then
+			VUHDO_PANEL_SETUP[tPanelNum] = VUHDO_decompressOrCopy(VUHDO_DEFAULT_PER_PANEL_SETUP);
 
 			tAktPanel = VUHDO_PANEL_SETUP[tPanelNum];
 			tAktPanel["MODEL"]["groups"] = VUHDO_DEFAULT_MODELS[tPanelNum];
 
-			if (VUHDO_DEFAULT_MODELS[tPanelNum] ~= nil and VUHDO_ID_MAINTANKS == VUHDO_DEFAULT_MODELS[tPanelNum][1]) then
-				tAktPanel["SCALING"].barWidth = 100;
-				tAktPanel["SCALING"].barHeight = 26;
-				tAktPanel["SCALING"].showTarget = true;
-			else
-				if (VUHDO_DEFAULT_MODELS[tPanelNum] ~= nil and VUHDO_ID_PETS == VUHDO_DEFAULT_MODELS[tPanelNum][1]) then
-					tAktPanel["MODEL"].ordering = VUHDO_ORDERING_LOOSE;
-				elseif (VUHDO_DEFAULT_MODELS[tPanelNum] ~= nil and VUHDO_ID_PRIVATE_TANKS ==
-					VUHDO_DEFAULT_MODELS[tPanelNum][1]) then
-					tAktPanel["SCALING"].showTarget = true;
-				else
-					tAktPanel["SCALING"].ommitEmptyWhenStructured = true;
-				end
+			if VUHDO_DEFAULT_MODELS[tPanelNum] and VUHDO_ID_PRIVATE_TANKS == VUHDO_DEFAULT_MODELS[tPanelNum][1] then
+				tAktPanel["SCALING"]["showTarget"] = true;
+				tAktPanel["SCALING"]["ommitEmptyWhenStructured"] = false;
 			end
 
-			if (GetLocale() == "zhCN" or GetLocale() == "zhTW" or GetLocale() == "koKR") then
-				tAktPanel["PANEL_COLOR"]["TEXT"].font = "";
-				tAktPanel["PANEL_COLOR"]["HEADER"].font = "";
+			if GetLocale() == "zhCN" or GetLocale() == "zhTW" or GetLocale() == "koKR" then
+				tAktPanel["PANEL_COLOR"]["TEXT"]["font"] = "";
+				tAktPanel["PANEL_COLOR"]["HEADER"]["font"] = "";
 			else
-				tAktPanel["PANEL_COLOR"]["TEXT"].font = VUHDO_LibSharedMedia:Fetch('font', "Emblem");
-				tAktPanel["PANEL_COLOR"]["HEADER"].font = VUHDO_LibSharedMedia:Fetch('font', "Emblem");
+				tAktPanel["PANEL_COLOR"]["TEXT"]["font"] = VUHDO_LibSharedMedia:Fetch('font', "Emblem");
+				tAktPanel["PANEL_COLOR"]["HEADER"]["font"] = VUHDO_LibSharedMedia:Fetch('font', "Emblem");
 			end
 
-			if (VUHDO_DEFAULT_MODELS[tPanelNum] ~= nil and VUHDO_ID_MAINTANKS == VUHDO_DEFAULT_MODELS[tPanelNum][1]) then
-				tAktPanel["PANEL_COLOR"]["TEXT"].textSize = 12;
+			if VUHDO_DEFAULT_MODELS[tPanelNum] and VUHDO_ID_MAINTANKS == VUHDO_DEFAULT_MODELS[tPanelNum][1] then
+				tAktPanel["PANEL_COLOR"]["TEXT"]["textSize"] = 12;
 			end
 		end
 	end
 
-	for tPanelNum = 1, VUHDO_MAX_PANELS do
-		if (VUHDO_PANEL_SETUP[tPanelNum]["POSITION"] == nil) then
+	for tPanelNum = 1, 10 do -- VUHDO_MAX_PANELS
+		if not VUHDO_PANEL_SETUP[tPanelNum]["POSITION"] then
 			VUHDO_PANEL_SETUP[tPanelNum]["POSITION"] = {
 				["x"] = 100 + 30 * tPanelNum,
 				["y"] = 668 - 30 * tPanelNum,
@@ -1977,23 +1581,27 @@ function VUHDO_loadDefaultPanelSetup()
 				["growth"] = "TOPLEFT",
 				["width"] = 200,
 				["height"] = 200,
-				["scale"] = 1
+				["scale"] = 1,
 			};
 		end
 
-		VUHDO_PANEL_SETUP[tPanelNum] = VUHDO_ensureSanity("VUHDO_PANEL_SETUP[" .. tPanelNum .. "]",
-			VUHDO_PANEL_SETUP[tPanelNum], VUHDO_DEFAULT_PER_PANEL_SETUP);
+		VUHDO_PANEL_SETUP[tPanelNum] = VUHDO_ensureSanity("VUHDO_PANEL_SETUP[" .. tPanelNum .. "]", VUHDO_PANEL_SETUP[tPanelNum], VUHDO_DEFAULT_PER_PANEL_SETUP);
 	end
 
 	VUHDO_PANEL_SETUP = VUHDO_ensureSanity("VUHDO_PANEL_SETUP", VUHDO_PANEL_SETUP, VUHDO_DEFAULT_PANEL_SETUP);
+	VUHDO_DEFAULT_PANEL_SETUP = VUHDO_compressAndPackTable(VUHDO_DEFAULT_PANEL_SETUP);
+	VUHDO_DEFAULT_PER_PANEL_SETUP = VUHDO_compressAndPackTable(VUHDO_DEFAULT_PER_PANEL_SETUP);
+
 	VUHDO_fixHotSettings();
 end
 
+
+
 local VUHDO_DEFAULT_BUFF_CONFIG = {
+  ["VERSION"] = 4,
 	["SHOW"] = true,
 	["COMPACT"] = true,
 	["SHOW_LABEL"] = false,
-	["SHOW_EMPTY"] = false,
 	["BAR_COLORS_TEXT"] = true,
 	["BAR_COLORS_BACKGROUND"] = true,
 	["BAR_COLORS_IN_FIGHT"] = false,
@@ -2003,356 +1611,141 @@ local VUHDO_DEFAULT_BUFF_CONFIG = {
 		["x"] = 100,
 		["y"] = -100,
 		["point"] = "TOPLEFT",
-		["relativePoint"] = "TOPLEFT"
+		["relativePoint"] = "TOPLEFT",
 	},
 	["SCALE"] = 1,
-	["SWATCH_MAX_ROWS"] = 2,
 	["PANEL_MAX_BUFFS"] = 5,
-	["AT_LEAST_MISSING"] = 2,
 	["PANEL_BG_COLOR"] = {
-		["R"] = 0,
-		["G"] = 0,
-		["B"] = 0,
-		["O"] = 0.5,
-		["useText"] = false,
+		["R"] = 0, ["G"] = 0,	["B"] = 0, ["O"] = 0.5,
 		["useBackground"] = true,
-		["useOpacity"] = false
 	},
 	["PANEL_BORDER_COLOR"] = {
-		["R"] = 0,
-		["G"] = 0,
-		["B"] = 0,
-		["O"] = 0.5,
-		["useText"] = false,
+		["R"] = 0, ["G"] = 0,	["B"] = 0, ["O"] = 0.5,
 		["useBackground"] = true,
-		["useOpacity"] = false
 	},
 	["SWATCH_BG_COLOR"] = {
-		["R"] = 0,
-		["G"] = 0,
-		["B"] = 0,
-		["O"] = 1,
-		["useText"] = false,
+		["R"] = 0, ["G"] = 0,	["B"] = 0, ["O"] = 1,
 		["useBackground"] = true,
-		["useOpacity"] = false
 	},
 	["SWATCH_BORDER_COLOR"] = {
-		["R"] = 0.8,
-		["G"] = 0.8,
-		["B"] = 0.8,
-		["O"] = 0,
-		["useText"] = false,
+		["R"] = 0.8, ["G"] = 0.8,	["B"] = 0.8, ["O"] = 0,
 		["useBackground"] = true,
-		["useOpacity"] = false
 	},
-	["GROUP_SPELL_VERSION"] = "smart",
 	["REBUFF_AT_PERCENT"] = 25,
 	["REBUFF_MIN_MINUTES"] = 3,
 	["HIGHLIGHT_COOLDOWN"] = true,
 	["WHEEL_SMART_BUFF"] = false,
 
-	["SWATCH_COLOR_BUFF_OKAY"] = {
-		["R"] = 0,
-		["G"] = 0,
-		["B"] = 0,
-		["TR"] = 0,
-		["TG"] = 0.8,
-		["TB"] = 0,
-		["O"] = 1,
-		["TO"] = 1,
-		["useText"] = true,
-		["useBackground"] = true,
-		["useOpacity"] = true
-	},
-	["SWATCH_COLOR_BUFF_LOW"] = {
-		["R"] = 0,
-		["G"] = 0,
-		["B"] = 0,
-		["TR"] = 1.0,
-		["TG"] = 0.7,
-		["TB"] = 0,
-		["O"] = 1,
-		["TO"] = 1,
-		["useText"] = true,
-		["useBackground"] = true,
-		["useOpacity"] = true
-	},
-	["SWATCH_COLOR_BUFF_OUT"] = {
-		["R"] = 0,
-		["G"] = 0,
-		["B"] = 0,
-		["TR"] = 0.8,
-		["TG"] = 0,
-		["TB"] = 0,
-		["O"] = 1,
-		["TO"] = 1,
-		["useText"] = true,
-		["useBackground"] = true,
-		["useOpacity"] = true
-	},
-	["SWATCH_COLOR_BUFF_COOLDOWN"] = {
-		["R"] = 0.3,
-		["G"] = 0.3,
-		["B"] = 0.3,
-		["TR"] = 0.6,
-		["TG"] = 0.6,
-		["TB"] = 0.6,
-		["O"] = 1,
-		["TO"] = 1,
-		["useText"] = true,
-		["useBackground"] = true,
-		["useOpacity"] = true
-	},
-	["SWATCH_COLOR_OUT_RANGE"] = {
-		["R"] = 0,
-		["G"] = 0,
-		["B"] = 0,
-		["TR"] = 0,
-		["TG"] = 0,
-		["TB"] = 0,
-		["O"] = 0.5,
-		["TO"] = 0.5,
-		["useText"] = true,
-		["useBackground"] = true,
-		["useOpacity"] = true
-	},
-	["SWATCH_EMPTY_GROUP"] = {
-		["R"] = 0,
-		["G"] = 0,
-		["B"] = 0,
-		["TR"] = 0.8,
-		["TG"] = 0.8,
-		["TB"] = 0.8,
-		["O"] = 0.5,
-		["TO"] = 0.6,
-		["useText"] = true,
-		["useBackground"] = true,
-		["useOpacity"] = true
-	}
+	["SWATCH_COLOR_BUFF_OKAY"]     = VUHDO_makeFullColor(0,   0,   0,   1,   0,   0.8, 0,   1),
+	["SWATCH_COLOR_BUFF_LOW"]      = VUHDO_makeFullColor(0,   0,   0,   1,   1,   0.7, 0,   1),
+	["SWATCH_COLOR_BUFF_OUT"]      = VUHDO_makeFullColor(0,   0,   0,   1,   0.8, 0,   0,   1),
+	["SWATCH_COLOR_BUFF_COOLDOWN"] = VUHDO_makeFullColor(0.3, 0.3, 0.3, 1,   0.6, 0.6, 0.6, 1),
 }
+
+
 
 VUHDO_DEFAULT_USER_CLASS_COLORS = {
-	[VUHDO_ID_DRUIDS] = {
-		["R"] = 1,
-		["G"] = 0.49,
-		["B"] = 0.04,
-		["O"] = 1,
-		["useBackground"] = true,
-		["useOpacity"] = true,
-		["TR"] = 1,
-		["TG"] = 0.6,
-		["TB"] = 0.04,
-		["TO"] = 1,
-		["useText"] = true
-	},
-
-	[VUHDO_ID_HUNTERS] = {
-		["R"] = 0.67,
-		["G"] = 0.83,
-		["B"] = 0.45,
-		["O"] = 1,
-		["useBackground"] = true,
-		["useOpacity"] = true,
-		["TR"] = 0.77,
-		["TG"] = 0.93,
-		["TB"] = 0.55,
-		["TO"] = 1,
-		["useText"] = true
-	},
-
-	[VUHDO_ID_MAGES] = {
-		["R"] = 0.41,
-		["G"] = 0.8,
-		["B"] = 0.94,
-		["O"] = 1,
-		["useBackground"] = true,
-		["useOpacity"] = true,
-		["TR"] = 0.51,
-		["TG"] = 0.9,
-		["TB"] = 1,
-		["TO"] = 1,
-		["useText"] = true
-	},
-
-	[VUHDO_ID_PALADINS] = {
-		["R"] = 0.96,
-		["G"] = 0.55,
-		["B"] = 0.73,
-		["O"] = 1,
-		["useBackground"] = true,
-		["useOpacity"] = true,
-		["TR"] = 1,
-		["TG"] = 0.65,
-		["TB"] = 0.83,
-		["TO"] = 1,
-		["useText"] = true
-	},
-
-	[VUHDO_ID_PRIESTS] = {
-		["R"] = 0.9,
-		["G"] = 0.9,
-		["B"] = 0.9,
-		["O"] = 1,
-		["useBackground"] = true,
-		["useOpacity"] = true,
-		["TR"] = 1,
-		["TG"] = 1,
-		["TB"] = 1,
-		["TO"] = 1,
-		["useText"] = true
-	},
-
-	[VUHDO_ID_ROGUES] = {
-		["R"] = 1,
-		["G"] = 0.96,
-		["B"] = 0.41,
-		["O"] = 1,
-		["useBackground"] = true,
-		["useOpacity"] = true,
-		["TR"] = 1,
-		["TG"] = 1,
-		["TB"] = 0.51,
-		["TO"] = 1,
-		["useText"] = true
-	},
-
-	[VUHDO_ID_SHAMANS] = {
-		["R"] = 0.14,
-		["G"] = 0.35,
-		["B"] = 1,
-		["O"] = 1,
-		["useBackground"] = true,
-		["useOpacity"] = true,
-		["TR"] = 0.24,
-		["TG"] = 0.45,
-		["TB"] = 1,
-		["TO"] = 1,
-		["useText"] = true
-	},
-
-	[VUHDO_ID_WARLOCKS] = {
-		["R"] = 0.58,
-		["G"] = 0.51,
-		["B"] = 0.79,
-		["O"] = 1,
-		["useBackground"] = true,
-		["useOpacity"] = true,
-		["TR"] = 0.68,
-		["TG"] = 0.61,
-		["TB"] = 0.89,
-		["TO"] = 1,
-		["useText"] = true
-	},
-
-	[VUHDO_ID_WARRIORS] = {
-		["R"] = 0.78,
-		["G"] = 0.61,
-		["B"] = 0.43,
-		["O"] = 1,
-		["useBackground"] = true,
-		["useOpacity"] = true,
-		["TR"] = 0.88,
-		["TG"] = 0.71,
-		["TB"] = 0.53,
-		["TO"] = 1,
-		["useText"] = true
-	},
-
-	[VUHDO_ID_DEATH_KNIGHT] = {
-		["R"] = 0.77,
-		["G"] = 0.12,
-		["B"] = 0.23,
-		["O"] = 1,
-		["useBackground"] = true,
-		["useOpacity"] = true,
-		["TR"] = 0.87,
-		["TG"] = 0.22,
-		["TB"] = 0.33,
-		["TO"] = 1,
-		["useText"] = true
-	},
-
-	[VUHDO_ID_PETS] = {
-		["R"] = 0.4,
-		["G"] = 0.6,
-		["B"] = 0.4,
-		["O"] = 1,
-		["useBackground"] = true,
-		["useOpacity"] = true,
-		["TR"] = 0.5,
-		["TG"] = 0.9,
-		["TB"] = 0.5,
-		["TO"] = 1,
-		["useText"] = true
-	},
-
-	["petClassColor"] = false
+	[VUHDO_ID_DRUIDS]       = VUHDO_makeFullColor(1,    0.49, 0.04, 1,   1,    0.6,  0.04, 1),
+	[VUHDO_ID_HUNTERS]      = VUHDO_makeFullColor(0.67, 0.83, 0.45, 1,   0.77, 0.93, 0.55, 1),
+	[VUHDO_ID_MAGES]        = VUHDO_makeFullColor(0.41, 0.8,  0.94, 1,   0.51, 0.9,  1,    1),
+	[VUHDO_ID_PALADINS]     = VUHDO_makeFullColor(0.96, 0.55, 0.73, 1,   1,    0.65, 0.83, 1),
+	[VUHDO_ID_PRIESTS]      = VUHDO_makeFullColor(0.9,  0.9,  0.9,  1,   1,    1,    1,    1),
+	[VUHDO_ID_ROGUES]       = VUHDO_makeFullColor(1,    0.96, 0.41, 1,   1,    1,    0.51, 1),
+	[VUHDO_ID_SHAMANS]      = VUHDO_makeFullColor(0.14, 0.35, 1,    1,   0.24, 0.45, 1,    1),
+	[VUHDO_ID_WARLOCKS]     = VUHDO_makeFullColor(0.58, 0.51, 0.79, 1,   0.68, 0.61, 0.89, 1),
+	[VUHDO_ID_WARRIORS]     = VUHDO_makeFullColor(0.78, 0.61, 0.43, 1,   0.88, 0.71, 0.53, 1),
+	[VUHDO_ID_DEATH_KNIGHT] = VUHDO_makeFullColor(0.77, 0.12, 0.23, 1,   0.87, 0.22, 0.33, 1),
+	[VUHDO_ID_MONKS]        = VUHDO_makeFullColor(0,    1,    0.59, 1,   0,    1,    0.69, 1),
+	[VUHDO_ID_PETS]         = VUHDO_makeFullColor(0.4,  0.6,  0.4,  1,   0.5,  0.9,  0.5,  1),
+	["petClassColor"] = false,
 }
+
+
 
 --
 function VUHDO_initClassColors()
-	if (VUHDO_USER_CLASS_COLORS == nil) then
-		VUHDO_USER_CLASS_COLORS = VUHDO_deepCopyTable(VUHDO_DEFAULT_USER_CLASS_COLORS);
+	if not VUHDO_USER_CLASS_COLORS then
+		VUHDO_USER_CLASS_COLORS = VUHDO_decompressOrCopy(VUHDO_DEFAULT_USER_CLASS_COLORS);
 	end
-	VUHDO_USER_CLASS_COLORS = VUHDO_ensureSanity("VUHDO_USER_CLASS_COLORS", VUHDO_USER_CLASS_COLORS,
-		VUHDO_DEFAULT_USER_CLASS_COLORS);
+	VUHDO_USER_CLASS_COLORS = VUHDO_ensureSanity("VUHDO_USER_CLASS_COLORS", VUHDO_USER_CLASS_COLORS, VUHDO_DEFAULT_USER_CLASS_COLORS);
+	VUHDO_DEFAULT_USER_CLASS_COLORS = VUHDO_compressAndPackTable(VUHDO_DEFAULT_USER_CLASS_COLORS);
 end
+
+
+
+--
+local function VUHDO_getFirstFreeBuffOrder()
+	for tCnt = 1, 10000 do
+		if not VUHDO_tableGetKeyFromValue(VUHDO_BUFF_ORDER, tCnt) then
+			return tCnt;
+		end
+	end
+
+	return nil;
+end
+
+
+
+--
+local function VUHDO_fixBuffOrder()
+	local _, tPlayerClass = UnitClass("player");
+	local tAllBuffs = VUHDO_CLASS_BUFFS[tPlayerClass];
+	local tSortArray = {};
+
+	-- Order ohne buff?
+	for tCategName, _ in pairs(VUHDO_BUFF_ORDER) do
+		if not tAllBuffs[tCategName] then
+			VUHDO_BUFF_ORDER[tCategName] = nil;
+		end
+	end
+
+	-- Buffs ohne order?
+	for tCategName, _ in pairs(tAllBuffs) do
+		if not VUHDO_BUFF_ORDER[tCategName] then
+			VUHDO_BUFF_ORDER[tCategName] = VUHDO_getFirstFreeBuffOrder();
+		end
+
+		tinsert(tSortArray, tCategName);
+	end
+
+	table.sort(tSortArray, function(aCateg, anotherCateg) return VUHDO_BUFF_ORDER[aCateg] < VUHDO_BUFF_ORDER[anotherCateg] end);
+	table.wipe(VUHDO_BUFF_ORDER);
+	for tIndex, tCateg in ipairs(tSortArray) do
+		VUHDO_BUFF_ORDER[tCateg] = tIndex;
+	end
+
+end
+
+
 
 --
 function VUHDO_initBuffSettings()
-
-	if (VUHDO_BUFF_SETTINGS["CONFIG"] == nil) then
-		VUHDO_BUFF_SETTINGS["CONFIG"] = VUHDO_deepCopyTable(VUHDO_DEFAULT_BUFF_CONFIG);
+	if not VUHDO_BUFF_SETTINGS["CONFIG"] then
+		VUHDO_BUFF_SETTINGS["CONFIG"] = VUHDO_decompressOrCopy(VUHDO_DEFAULT_BUFF_CONFIG);
 	end
-	VUHDO_BUFF_SETTINGS["CONFIG"] = VUHDO_ensureSanity("VUHDO_BUFF_SETTINGS.CONFIG", VUHDO_BUFF_SETTINGS["CONFIG"],
-		VUHDO_DEFAULT_BUFF_CONFIG);
+
+	VUHDO_BUFF_SETTINGS["CONFIG"] = VUHDO_ensureSanity("VUHDO_BUFF_SETTINGS.CONFIG", VUHDO_BUFF_SETTINGS["CONFIG"], VUHDO_DEFAULT_BUFF_CONFIG);
+	VUHDO_DEFAULT_BUFF_CONFIG = VUHDO_compressAndPackTable(VUHDO_DEFAULT_BUFF_CONFIG);
 
 	local _, tPlayerClass = UnitClass("player");
-	local tAllClassBuffs = VUHDO_CLASS_BUFFS[tPlayerClass];
-	local tCategSepc, tCategName;
-	if (tAllClassBuffs ~= nil) then
-		for tCategSpec, _ in pairs(tAllClassBuffs) do
+	for tCategSpec, _ in pairs(VUHDO_CLASS_BUFFS[tPlayerClass]) do
 
-			tCategName = strsub(tCategSpec, 3);
+		if not VUHDO_BUFF_SETTINGS[tCategSpec] then
+			VUHDO_BUFF_SETTINGS[tCategSpec] = {
+				["enabled"] = false,
+				["missingColor"] = {
+					["show"] = false,
+					["R"] = 1, ["G"] = 1, ["B"] = 1, ["O"] = 1,
+					["TR"] = 1, ["TG"] = 1, ["TB"] = 1, ["TO"] = 1,
+					["useText"] = true, ["useBackground"] = true, ["useOpacity"] = true,
+				}
+			};
+		end
 
-			if (VUHDO_BUFF_SETTINGS[tCategName] == nil) then
-				VUHDO_BUFF_SETTINGS[tCategName] = {
-					["enabled"] = false,
-					["missingColor"] = {
-						["show"] = false,
-						["R"] = 1,
-						["G"] = 1,
-						["B"] = 1,
-						["O"] = 1,
-						["TR"] = 1,
-						["TG"] = 1,
-						["TB"] = 1,
-						["TO"] = 1,
-						["useText"] = true,
-						["useBackground"] = true,
-						["useOpacity"] = true
-					}
-				};
-			end
-
-			if (VUHDO_BUFF_SETTINGS[tCategName]["filter"] == nil) then
-				VUHDO_BUFF_SETTINGS[tCategName]["filter"] = {
-					[VUHDO_ID_ALL] = true
-				};
-			end
+		if not VUHDO_BUFF_SETTINGS[tCategSpec]["filter"] then
+			VUHDO_BUFF_SETTINGS[tCategSpec]["filter"] = { [VUHDO_ID_ALL] = true };
 		end
 	end
 
-	local tAllBuffs = VUHDO_CLASS_BUFFS[VUHDO_PLAYER_CLASS];
-	if (tAllBuffs ~= nil) then
-		local tCategoryName, tAllCategoryBuffs;
-		for tCategoryName, tAllCategoryBuffs in pairs(tAllBuffs) do
-			if (VUHDO_BUFF_ORDER[tCategoryName] == nil) then
-				local tNumber = tonumber(strsub(tCategoryName, 1, 2));
-				VUHDO_BUFF_ORDER[tCategoryName] = tNumber;
-			end
-		end
-	end
-
-	VUHDO_REFRESH_BUFFS_TIMER = VUHDO_BUFF_SETTINGS["CONFIG"]["REFRESH_SECS"];
+	VUHDO_fixBuffOrder();
 end

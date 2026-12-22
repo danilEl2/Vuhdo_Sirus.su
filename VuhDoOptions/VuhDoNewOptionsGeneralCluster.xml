@@ -1,15 +1,15 @@
-<Ui xmlns="http://www.blizzard.com/wow/ui"
-	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<Ui xmlns="http://www.blizzard.com/wow/ui" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
 	<Frame name="VuhDoNewOptionsGeneralClusterTemplate" virtual="true">
 		<Frames>
+
 			<Frame name="$parentClusterPanel" inherits="VuhDoPanelTemplate">
 				<Size>
-					<AbsDimension x="235" y="308" />
+					<AbsDimension x="235" y="385" />
 				</Size>
 				<Anchors>
 					<Anchor point="TOPLEFT">
 						<Offset>
-							<AbsDimension x="20" y="-20" />
+							<AbsDimension x="20" y="-13" />
 						</Offset>
 					</Anchor>
 				</Anchors>
@@ -27,9 +27,9 @@
 						</Anchors>
 						<Scripts>
 							<OnLoad>
-						VUHDO_lnfSetModel(self, "VUHDO_CONFIG.CLUSTER.REFRESH")
-							VUHDO_lnfSliderOnLoad(self, VUHDO_I18N_REFRESH_RATE, 20, 500, " " .. VUHDO_I18N_MSEC, 20);
-						VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_425);
+								VUHDO_lnfSetModel(self, "VUHDO_CONFIG.CLUSTER.REFRESH")
+								VUHDO_lnfSliderOnLoad(self, VUHDO_I18N_REFRESH_RATE, 20, 500, " " .. VUHDO_I18N_MSEC, 20);
+								VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K425);
 							</OnLoad>
 						</Scripts>
 					</Frame>
@@ -47,9 +47,9 @@
 						</Anchors>
 						<Scripts>
 							<OnLoad>
-						VUHDO_lnfSetModel(self, "VUHDO_CONFIG.CLUSTER.RANGE")
-							VUHDO_lnfSliderOnLoad(self, VUHDO_I18N_RANGE, 1, 40, " " .. VUHDO_I18N_YARDS, 1);
-						VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_426);
+								VUHDO_lnfSetModel(self, "VUHDO_CONFIG.CLUSTER.RANGE")
+								VUHDO_lnfSliderOnLoad(self, VUHDO_I18N_RANGE, 1, 40, " " .. VUHDO_I18N_YARDS, 1);
+								VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K426);
 							</OnLoad>
 						</Scripts>
 					</Frame>
@@ -67,9 +67,9 @@
 						</Anchors>
 						<Scripts>
 							<OnLoad>
-						VUHDO_lnfSetModel(self, "VUHDO_CONFIG.CLUSTER.BELOW_HEALTH_PERC")
-							VUHDO_lnfSliderOnLoad(self, VUHDO_I18N_HEALTH_LEVEL, 5, 100, " %", 5);
-						VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_427);
+								VUHDO_lnfSetModel(self, "VUHDO_CONFIG.CLUSTER.BELOW_HEALTH_PERC")
+								VUHDO_lnfSliderOnLoad(self, VUHDO_I18N_HEALTH_LEVEL, 5, 100, " %", 5);
+								VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K427);
 							</OnLoad>
 						</Scripts>
 					</Frame>
@@ -116,8 +116,8 @@
 								</Anchors>
 								<Scripts>
 									<OnLoad>
-								VUHDO_lnfSetRadioModel(self, "VUHDO_CONFIG.CLUSTER.MODE", 1);
-								VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_437);
+										VUHDO_lnfSetRadioModel(self, "VUHDO_CONFIG.CLUSTER.MODE", 1);
+										VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K437);
 									</OnLoad>
 								</Scripts>
 							</CheckButton>
@@ -132,8 +132,8 @@
 								</Anchors>
 								<Scripts>
 									<OnLoad>
-								VUHDO_lnfSetRadioModel(self, "VUHDO_CONFIG.CLUSTER.MODE", 2);
-								VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_438);
+										VUHDO_lnfSetRadioModel(self, "VUHDO_CONFIG.CLUSTER.MODE", 2);
+										VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K438);
 									</OnLoad>
 								</Scripts>
 							</CheckButton>
@@ -153,9 +153,9 @@
 						</Anchors>
 						<Scripts>
 							<OnLoad>
-						VUHDO_lnfSetModel(self, "VUHDO_CONFIG.CLUSTER.CHAIN_MAX_JUMP")
-							VUHDO_lnfSliderOnLoad(self, VUHDO_I18N_CHAINED_MAX_JUMP, 1, 10, VUHDO_I18N_TIMES, 1);
-						VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_439);
+								VUHDO_lnfSetModel(self, "VUHDO_CONFIG.CLUSTER.CHAIN_MAX_JUMP")
+								VUHDO_lnfSliderOnLoad(self, VUHDO_I18N_CHAINED_MAX_JUMP, 1, 20, VUHDO_I18N_TIMES, 1);
+								VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K439);
 							</OnLoad>
 						</Scripts>
 					</Frame>
@@ -173,7 +173,7 @@
 						</Anchors>
 						<Layers>
 							<Layer>
-								<FontString name="$parentLabel" text="VUHDO_I18N_CLUSTER_TEXT" justifyH="LEFT" inherits="VuDoDefaultFontTemplate">
+								<FontString name="$parentLabel" text="VUHDO_I18N_LINK_SPELL_COOLDOWN" justifyH="LEFT" inherits="VuDoDefaultFontTemplate">
 								</FontString>
 							</Layer>
 						</Layers>
@@ -192,27 +192,63 @@
 						</Anchors>
 						<Scripts>
 							<OnLoad>
-						VUHDO_lnfSetModel(self, "VUHDO_CONFIG.CLUSTER.COOLDOWN_SPELL");
-						VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_479);
+								VUHDO_lnfSetModel(self, "VUHDO_CONFIG.CLUSTER.COOLDOWN_SPELL");
+								VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K479);
 							</OnLoad>
 							<OnTextChanged>
-							VUHDO_lnfEditBoxUpdateModel(self);
-							VUHDO_newOptionsSpellEditBoxCheckSpell(self);
+								VUHDO_lnfEditBoxUpdateModel(self);
+								VUHDO_newOptionsSpellEditBoxCheckSpell(self);
 							</OnTextChanged>
+							<OnShow>
+								VUHDO_lnfPatchFont(self, "Hint");
+								VUHDO_lnfPatchFont(self, "");
+								VUHDO_lnfEditBoxInitFromModel(self);
+								VUHDO_newOptionsSpellEditBoxCheckSpell(self);
+							</OnShow>
 						</Scripts>
 					</EditBox>
 
-					<Frame name="$parentTitleLabel">
+					<Frame name="$parentConeSlider" inherits="VuhDoHSliderTemplate">
 						<Size>
-							<AbsDimension x="134" y="18" />
+							<AbsDimension x="205" y="32" />
 						</Size>
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
-									<AbsDimension x="13" y="-7" />
+									<AbsDimension x="13" y="-310" />
 								</Offset>
 							</Anchor>
 						</Anchors>
+						<Scripts>
+							<OnLoad>
+								VUHDO_lnfSetModel(self, "VUHDO_CONFIG.CLUSTER.CONE_DEGREES")
+								VUHDO_lnfSliderOnLoad(self, VUHDO_I18N_CONE, 1, 360, " " .. VUHDO_I18N_DEGREES, 1);
+								VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K544);
+							</OnLoad>
+						</Scripts>
+					</Frame>
+
+					<Frame name="$parentJumpRangeSlider" inherits="VuhDoHSliderTemplate">
+						<Size>
+							<AbsDimension x="205" y="32" />
+						</Size>
+						<Anchors>
+							<Anchor point="TOPLEFT">
+								<Offset>
+									<AbsDimension x="13" y="-348" />
+								</Offset>
+							</Anchor>
+						</Anchors>
+						<Scripts>
+							<OnLoad>
+								VUHDO_lnfSetModel(self, "VUHDO_CONFIG.CLUSTER.RANGE_JUMP")
+								VUHDO_lnfSliderOnLoad(self, "Chain jump range", 1, 40, " " .. VUHDO_I18N_YARDS, 1);
+								VUHDO_lnfSetTooltip(self, nil);
+							</OnLoad>
+						</Scripts>
+					</Frame>
+
+					<Frame name="$parentTitleLabel" inherits="VuhDoLabelFrameTemplate">
 						<Layers>
 							<Layer>
 								<FontString name="$parentLabel" text="VUHDO_I18N_CLUSTER_SCANNER" inherits="VuDoDefaultTitleFontTemplate">
@@ -236,17 +272,7 @@
 				</Anchors>
 				<Frames>
 
-					<Frame name="$parentTitleLabel">
-						<Size>
-							<AbsDimension x="134" y="18" />
-						</Size>
-						<Anchors>
-							<Anchor point="TOPLEFT">
-								<Offset>
-									<AbsDimension x="13" y="-7" />
-								</Offset>
-							</Anchor>
-						</Anchors>
+					<Frame name="$parentTitleLabel" inherits="VuhDoLabelFrameTemplate">
 						<Layers>
 							<Layer>
 								<FontString name="$parentLabel" text="VUHDO_I18N_SOURCE_DESTINATION" inherits="VuDoDefaultTitleFontTemplate">
@@ -296,8 +322,8 @@
 								</Anchors>
 								<Scripts>
 									<OnLoad>
-								VUHDO_lnfSetRadioModel(self, "VUHDO_CONFIG.CLUSTER.DISPLAY_SOURCE", 1);
-								VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_430);
+										VUHDO_lnfSetRadioModel(self, "VUHDO_CONFIG.CLUSTER.DISPLAY_SOURCE", 1);
+										VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K430);
 									</OnLoad>
 								</Scripts>
 							</CheckButton>
@@ -312,8 +338,8 @@
 								</Anchors>
 								<Scripts>
 									<OnLoad>
-								VUHDO_lnfSetRadioModel(self, "VUHDO_CONFIG.CLUSTER.DISPLAY_SOURCE", 2);
-								VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_431);
+										VUHDO_lnfSetRadioModel(self, "VUHDO_CONFIG.CLUSTER.DISPLAY_SOURCE", 2);
+										VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K431);
 									</OnLoad>
 								</Scripts>
 							</CheckButton>
@@ -361,8 +387,8 @@
 								</Anchors>
 								<Scripts>
 									<OnLoad>
-								VUHDO_lnfSetRadioModel(self, "VUHDO_CONFIG.CLUSTER.DISPLAY_DESTINATION", 1);
-								VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_433);
+										VUHDO_lnfSetRadioModel(self, "VUHDO_CONFIG.CLUSTER.DISPLAY_DESTINATION", 1);
+										VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K433);
 									</OnLoad>
 								</Scripts>
 							</CheckButton>
@@ -377,8 +403,8 @@
 								</Anchors>
 								<Scripts>
 									<OnLoad>
-								VUHDO_lnfSetRadioModel(self, "VUHDO_CONFIG.CLUSTER.DISPLAY_DESTINATION", 2);
-								VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_432);
+										VUHDO_lnfSetRadioModel(self, "VUHDO_CONFIG.CLUSTER.DISPLAY_DESTINATION", 2);
+										VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K432);
 									</OnLoad>
 								</Scripts>
 							</CheckButton>
@@ -401,17 +427,7 @@
 				</Anchors>
 				<Frames>
 
-					<Frame name="$parentTitleLabel">
-						<Size>
-							<AbsDimension x="134" y="18" />
-						</Size>
-						<Anchors>
-							<Anchor point="TOPLEFT">
-								<Offset>
-									<AbsDimension x="13" y="-7" />
-								</Offset>
-							</Anchor>
-						</Anchors>
+					<Frame name="$parentTitleLabel" inherits="VuhDoLabelFrameTemplate">
 						<Layers>
 							<Layer>
 								<FontString name="$parentLabel" text="VUHDO_I18N_DISPLAY_OPTIONS" inherits="VuDoDefaultTitleFontTemplate">
@@ -424,17 +440,32 @@
 						<Anchors>
 							<Anchor point="TOPLEFT">
 								<Offset>
+									<AbsDimension x="13" y="-35" />
+								</Offset>
+							</Anchor>
+						</Anchors>
+						<Scripts>
+							<OnLoad>
+								VUHDO_lnfSetModel(self, "VUHDO_CONFIG.CLUSTER.IS_NUMBER");
+								VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K435);
+							</OnLoad>
+						</Scripts>
+					</CheckButton>
+
+					<Button name="$parentTextButton" text="VUHDO_I18N_TEXT" inherits="VuhDoFontButtonTemplate">
+						<Anchors>
+							<Anchor point="TOPLEFT">
+								<Offset>
 									<AbsDimension x="123" y="-35" />
 								</Offset>
 							</Anchor>
 						</Anchors>
 						<Scripts>
 							<OnLoad>
-						VUHDO_lnfSetModel(self, "VUHDO_CONFIG.CLUSTER.IS_NUMBER");
-						VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_435);
+								VUHDO_lnfSetModel(self, "VUHDO_CONFIG.CLUSTER.TEXT");
 							</OnLoad>
 						</Scripts>
-					</CheckButton>
+					</Button>
 
 					<Frame name="$parentFairSlider" inherits="VuhDoHSliderTemplate">
 						<Size>
@@ -449,9 +480,9 @@
 						</Anchors>
 						<Scripts>
 							<OnLoad>
-						VUHDO_lnfSetModel(self, "VUHDO_CONFIG.CLUSTER.THRESH_FAIR")
-							VUHDO_lnfSliderOnLoad(self, VUHDO_I18N_FAIR_THRESHOLD, 1, 10, " " .. VUHDO_I18N_PEOPLE, 1);
-						VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_428);
+								VUHDO_lnfSetModel(self, "VUHDO_CONFIG.CLUSTER.THRESH_FAIR")
+								VUHDO_lnfSliderOnLoad(self, VUHDO_I18N_FAIR_THRESHOLD, 1, 10, " " .. VUHDO_I18N_PEOPLE, 1);
+								VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K428);
 							</OnLoad>
 						</Scripts>
 					</Frame>
@@ -469,9 +500,9 @@
 						</Anchors>
 						<Scripts>
 							<OnLoad>
-						VUHDO_lnfSetModel(self, "VUHDO_CONFIG.CLUSTER.THRESH_GOOD")
-							VUHDO_lnfSliderOnLoad(self, VUHDO_I18N_GOOD_THRESHOLD, 1, 10, " " .. VUHDO_I18N_PEOPLE, 1);
-						VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT_429);
+								VUHDO_lnfSetModel(self, "VUHDO_CONFIG.CLUSTER.THRESH_GOOD")
+								VUHDO_lnfSliderOnLoad(self, VUHDO_I18N_GOOD_THRESHOLD, 1, 10, " " .. VUHDO_I18N_PEOPLE, 1);
+								VUHDO_lnfSetTooltip(self, VUHDO_I18N_TT.K429);
 							</OnLoad>
 						</Scripts>
 					</Frame>

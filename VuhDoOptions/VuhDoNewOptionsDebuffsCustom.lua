@@ -1,21 +1,32 @@
+local _;
 local VUHDO_COMBO_MODEL = nil;
-
+local VUHDO_DEBUFFS_SORTABLE = { };
 
 
 --
 local tStoredName;
 local tIndex;
-local tDebuffsSorted = { };
+local tSpellNameById;
 function VUHDO_initCustomDebuffComboModel()
-  table.sort(VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED"],
+  -- Nicht die saved variables direkt sortieren, wird sonst inkonsistent
+	VUHDO_DEBUFFS_SORTABLE = { };
+	for _, tStoredName in pairs(VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED"]) do
+		tinsert(VUHDO_DEBUFFS_SORTABLE, tStoredName);
+	end
+	table.sort(VUHDO_DEBUFFS_SORTABLE,
 		function(aDebuff, anotherDebuff)
-			return aDebuff < anotherDebuff;
+			return VUHDO_resolveSpellId(aDebuff) < VUHDO_resolveSpellId(anotherDebuff);
 		end
 	);
 
 	VUHDO_COMBO_MODEL = { };
-	for tIndex, tStoredName in ipairs(VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED"]) do
-		VUHDO_COMBO_MODEL[tIndex] = { tStoredName, tStoredName };
+	for tIndex, tStoredName in ipairs(VUHDO_DEBUFFS_SORTABLE) do
+		tSpellNameById = VUHDO_resolveSpellId(tStoredName);
+		if (tSpellNameById ~= tStoredName) then
+			VUHDO_COMBO_MODEL[tIndex] = { tStoredName, "[" .. tStoredName .. "] " .. tSpellNameById };
+		else
+			VUHDO_COMBO_MODEL[tIndex] = { tStoredName, tStoredName };
+		end
 	end
 end
 
@@ -23,10 +34,8 @@ end
 
 --
 function VUHDO_setupCustomDebuffsComboModel(aComboBox)
-	if (VUHDO_COMBO_MODEL == nil) then
-		VUHDO_initCustomDebuffComboModel();
-		VUHDO_notifyCustomDebuffSelect(aComboBox, VUHDO_CONFIG.CUSTOM_DEBUFF.SELECTED);
-	end
+	VUHDO_initCustomDebuffComboModel();
+	VUHDO_notifyCustomDebuffSelect(aComboBox, VUHDO_CONFIG.CUSTOM_DEBUFF.SELECTED);
 
 	VUHDO_setComboModel(aComboBox, "VUHDO_CONFIG.CUSTOM_DEBUFF.SELECTED", VUHDO_COMBO_MODEL);
 	VUHDO_lnfComboBoxInitFromModel(aComboBox);
@@ -43,29 +52,16 @@ function VUHDO_notifyCustomDebuffSelect(aComboBox, aValue)
 	end
 end
 
-
+-- nicht local machen, da sonst im LNF nicht auffindbar
 VUHDO_ICON_MODEL = nil;
 VUHDO_COLOR_MODEL = nil;
 VUHDO_ANIMATE_MODEL = nil;
 VUHDO_TIMER_MODEL = nil;
 VUHDO_STACKS_MODEL = nil;
+VUHDO_ALIVE_TIME_MODEL = nil;
+VUHDO_FULL_DURATION_MODEL = nil;
 VUHDO_COLOR_SWATCH_MODEL = nil;
 VUHDO_SOUND_MODEL = nil;
---VUHDO_TOGGLE_NAME_MODEL = nil;
-
-
-
---
-local tIdx, tValue;
-local function VUHDO_getTableIndex(aTable, aValue)
-	for tIdx, tValue in pairs(aTable) do
-		if (tValue == aValue) then
-			return tIdx;
-		end
-	end
-
-	return nil;
-end
 
 
 
@@ -79,34 +75,34 @@ local tColorSwatch;
 
 function VUHDO_customDebuffUpdateEditBox(anEditBox)
 	tValue = anEditBox:GetText();
-	tIndex = VUHDO_getTableIndex(VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED"], tValue);
+	tIndex = VUHDO_tableGetKeyFromValue(VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED"], tValue);
 
 	if (tIndex ~= nil) then
 		anEditBox:SetTextColor(1, 1, 1, 1);
 
 		tPanelName = anEditBox:GetParent():GetName();
 
-		tCheckButton = VUHDO_GLOBAL[tPanelName .. "IconCheckButton"];
+		tCheckButton = _G[tPanelName .. "IconCheckButton"];
 		VUHDO_lnfSetModel(tCheckButton, "VUHDO_CONFIG.CUSTOM_DEBUFF.STORED_SETTINGS." .. tValue .. ".isIcon");
 		VUHDO_lnfCheckButtonInitFromModel(tCheckButton);
 
-		tCheckButton = VUHDO_GLOBAL[tPanelName .. "ColorCheckButton"];
+		tCheckButton = _G[tPanelName .. "ColorCheckButton"];
 		VUHDO_lnfSetModel(tCheckButton, "VUHDO_CONFIG.CUSTOM_DEBUFF.STORED_SETTINGS." .. tValue .. ".isColor");
 		VUHDO_lnfCheckButtonInitFromModel(tCheckButton);
 
-		tCheckButton = VUHDO_GLOBAL[tPanelName .. "AnimateCheckButton"];
+		tCheckButton = _G[tPanelName .. "AnimateCheckButton"];
 		VUHDO_lnfSetModel(tCheckButton, "VUHDO_CONFIG.CUSTOM_DEBUFF.STORED_SETTINGS." .. tValue .. ".animate");
 		VUHDO_lnfCheckButtonInitFromModel(tCheckButton);
 
-		tCheckButton = VUHDO_GLOBAL[tPanelName .. "TimerCheckButton"];
+		tCheckButton = _G[tPanelName .. "TimerCheckButton"];
 		VUHDO_lnfSetModel(tCheckButton, "VUHDO_CONFIG.CUSTOM_DEBUFF.STORED_SETTINGS." .. tValue .. ".timer");
 		VUHDO_lnfCheckButtonInitFromModel(tCheckButton);
 
-		tCheckButton = VUHDO_GLOBAL[tPanelName .. "StacksCheckButton"];
+		tCheckButton = _G[tPanelName .. "StacksCheckButton"];
 		VUHDO_lnfSetModel(tCheckButton, "VUHDO_CONFIG.CUSTOM_DEBUFF.STORED_SETTINGS." .. tValue .. ".isStacks");
 		VUHDO_lnfCheckButtonInitFromModel(tCheckButton);
 
-		tComboBox = VUHDO_GLOBAL[tPanelName .. "SoundCombo"];
+		tComboBox = _G[tPanelName .. "SoundCombo"];
 		VUHDO_setComboModel(tComboBox, "VUHDO_CONFIG.CUSTOM_DEBUFF.STORED_SETTINGS." .. tValue .. ".SOUND", VUHDO_SOUNDS);
 		VUHDO_lnfComboBoxInitFromModel(tComboBox);
 
@@ -119,10 +115,18 @@ function VUHDO_customDebuffUpdateEditBox(anEditBox)
 			VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tValue].color = nil;
 		end
 
-		tColorSwatch = VUHDO_GLOBAL[tPanelName .. "ColorTexture"];
+		tColorSwatch = _G[tPanelName .. "ColorTexture"];
 		VUHDO_lnfSetModel(tColorSwatch, "VUHDO_CONFIG.CUSTOM_DEBUFF.STORED_SETTINGS." .. tValue .. ".color");
 		VUHDO_lnfInitColorSwatch(tColorSwatch, VUHDO_I18N_COLOR, VUHDO_I18N_COLOR);
 		VUHDO_lnfColorSwatchInitFromModel(tColorSwatch);
+
+		tCheckButton = _G[tPanelName .. "AliveTimeCheckButton"];
+		VUHDO_lnfSetModel(tCheckButton, "VUHDO_CONFIG.CUSTOM_DEBUFF.STORED_SETTINGS." .. tValue .. ".isAliveTime");
+		VUHDO_lnfCheckButtonInitFromModel(tCheckButton);
+
+		tCheckButton = _G[tPanelName .. "FullDurationCheckButton"];
+		VUHDO_lnfSetModel(tCheckButton, "VUHDO_CONFIG.CUSTOM_DEBUFF.STORED_SETTINGS." .. tValue .. ".isFullDuration");
+		VUHDO_lnfCheckButtonInitFromModel(tCheckButton);
 	else
 		anEditBox:SetTextColor(0.8, 0.8, 1, 1);
 
@@ -133,38 +137,47 @@ function VUHDO_customDebuffUpdateEditBox(anEditBox)
 		VUHDO_ANIMATE_MODEL = VUHDO_CONFIG.CUSTOM_DEBUFF.animate;
 		VUHDO_TIMER_MODEL = VUHDO_CONFIG.CUSTOM_DEBUFF.timer;
 		VUHDO_STACKS_MODEL = VUHDO_CONFIG.CUSTOM_DEBUFF.isStacks;
---		VUHDO_TOGGLE_NAME_MODEL = VUHDO_CONFIG.CUSTOM_DEBUFF.toggleName;
-    VUHDO_COLOR_SWATCH_MODEL = VUHDO_deepCopyTable(VUHDO_PANEL_SETUP.BAR_COLORS["DEBUFF" .. VUHDO_DEBUFF_TYPE_CUSTOM]);
-    VUHDO_SOUND_MODEL = VUHDO_CONFIG.CUSTOM_DEBUFF.SOUND;
+		VUHDO_ALIVE_TIME_MODEL = false;
+		VUHDO_FULL_DURATION_MODEL = false;
+		VUHDO_COLOR_SWATCH_MODEL = VUHDO_deepCopyTable(VUHDO_PANEL_SETUP.BAR_COLORS["DEBUFF" .. VUHDO_DEBUFF_TYPE_CUSTOM]);
+		VUHDO_SOUND_MODEL = VUHDO_CONFIG.CUSTOM_DEBUFF.SOUND;
 
-		tCheckButton = VUHDO_GLOBAL[tPanelName .. "IconCheckButton"];
+		tCheckButton = _G[tPanelName .. "IconCheckButton"];
 		VUHDO_lnfSetModel(tCheckButton, "VUHDO_ICON_MODEL");
 		VUHDO_lnfCheckButtonInitFromModel(tCheckButton);
 
-		tCheckButton = VUHDO_GLOBAL[tPanelName .. "ColorCheckButton"];
+		tCheckButton = _G[tPanelName .. "ColorCheckButton"];
 		VUHDO_lnfSetModel(tCheckButton, "VUHDO_COLOR_MODEL");
 		VUHDO_lnfCheckButtonInitFromModel(tCheckButton);
 
-		tCheckButton = VUHDO_GLOBAL[tPanelName .. "AnimateCheckButton"];
+		tCheckButton = _G[tPanelName .. "AnimateCheckButton"];
 		VUHDO_lnfSetModel(tCheckButton, "VUHDO_ANIMATE_MODEL");
 		VUHDO_lnfCheckButtonInitFromModel(tCheckButton);
 
-		tCheckButton = VUHDO_GLOBAL[tPanelName .. "TimerCheckButton"];
+		tCheckButton = _G[tPanelName .. "TimerCheckButton"];
 		VUHDO_lnfSetModel(tCheckButton, "VUHDO_TIMER_MODEL");
 		VUHDO_lnfCheckButtonInitFromModel(tCheckButton);
 
-		tCheckButton = VUHDO_GLOBAL[tPanelName .. "StacksCheckButton"];
+		tCheckButton = _G[tPanelName .. "StacksCheckButton"];
 		VUHDO_lnfSetModel(tCheckButton, "VUHDO_STACKS_MODEL");
 		VUHDO_lnfCheckButtonInitFromModel(tCheckButton);
 
-		tComboBox = VUHDO_GLOBAL[tPanelName .. "SoundCombo"];
+		tComboBox = _G[tPanelName .. "SoundCombo"];
 		VUHDO_setComboModel(tComboBox, "VUHDO_SOUND_MODEL", VUHDO_SOUNDS);
 		VUHDO_lnfComboBoxInitFromModel(tComboBox);
 
-		tColorSwatch = VUHDO_GLOBAL[tPanelName .. "ColorTexture"];
+		tColorSwatch = _G[tPanelName .. "ColorTexture"];
 		VUHDO_lnfSetModel(tColorSwatch, "VUHDO_COLOR_SWATCH_MODEL");
 		VUHDO_lnfInitColorSwatch(tColorSwatch, VUHDO_I18N_COLOR, VUHDO_I18N_COLOR);
 		VUHDO_lnfColorSwatchInitFromModel(tColorSwatch);
+
+		tCheckButton = _G[tPanelName .. "AliveTimeCheckButton"];
+		VUHDO_lnfSetModel(tCheckButton, "VUHDO_ALIVE_TIME_MODEL");
+		VUHDO_lnfCheckButtonInitFromModel(tCheckButton);
+
+		tCheckButton = _G[tPanelName .. "FullDurationCheckButton"];
+		VUHDO_lnfSetModel(tCheckButton, "VUHDO_FULL_DURATION_MODEL");
+		VUHDO_lnfCheckButtonInitFromModel(tCheckButton);
 	end
 end
 
@@ -189,52 +202,54 @@ end
 
 
 --
-local tEditBox;
-local tValue;
-local tIndex;
-local tCheckButton;
-local tPanelName;
 function VUHDO_saveCustomDebuffOnClick(aButton)
-	tEditBox = VUHDO_GLOBAL[aButton:GetParent():GetName() .. "EditBox"];
-	tValue = strtrim(tEditBox:GetText());
-	tIndex = VUHDO_getTableIndex(VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED"], tValue);
+	local tEditBox = _G[aButton:GetParent():GetName() .. "EditBox"];
+	local tValue = strtrim(tEditBox:GetText());
+	local tIndex = VUHDO_tableGetKeyFromValue(VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED"], tValue);
 
-	if (tIndex == nil and strlen(tValue) > 0) then
+	if (tIndex == nil and #tValue > 0) then
 		tinsert(VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED"], tValue);
 		VuhDoNewOptionsDebuffsCustomStorePanelEditBox:SetText(tValue);
 		VuhDoNewOptionsDebuffsCustomStorePanelEditBox:SetTextColor(1, 1, 1);
-	else
-		VUHDO_Msg("(de)buff " .. tValue .. " updated.");
 	end
+	local tCheckButton;
+	local tPanelName;
 
 	tPanelName = aButton:GetParent():GetName();
 
 	VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tValue] = { };
 
-	tCheckButton = VUHDO_GLOBAL[tPanelName .. "IconCheckButton"];
+	tCheckButton = _G[tPanelName .. "IconCheckButton"];
 	VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tValue].isIcon = VUHDO_forceBooleanValue(tCheckButton:GetChecked());
 
-	tCheckButton = VUHDO_GLOBAL[tPanelName .. "ColorCheckButton"];
+	tCheckButton = _G[tPanelName .. "ColorCheckButton"];
 	VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tValue].isColor = VUHDO_forceBooleanValue(tCheckButton:GetChecked());
 
-	tCheckButton = VUHDO_GLOBAL[tPanelName .. "AnimateCheckButton"];
+	tCheckButton = _G[tPanelName .. "AnimateCheckButton"];
 	VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tValue].animate = VUHDO_forceBooleanValue(tCheckButton:GetChecked());
 
-	tCheckButton = VUHDO_GLOBAL[tPanelName .. "TimerCheckButton"];
+	tCheckButton = _G[tPanelName .. "TimerCheckButton"];
 	VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tValue].timer = VUHDO_forceBooleanValue(tCheckButton:GetChecked());
 
-	tCheckButton = VUHDO_GLOBAL[tPanelName .. "StacksCheckButton"];
+	tCheckButton = _G[tPanelName .. "StacksCheckButton"];
 	VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tValue].isStacks = VUHDO_forceBooleanValue(tCheckButton:GetChecked());
 
-	tComboBox = VUHDO_GLOBAL[tPanelName .. "SoundCombo"];
-	VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tValue].SOUND = VUHDO_lnfGetValueFromModel(tComboBox);
+	tCheckButton = _G[tPanelName .. "AliveTimeCheckButton"];
+	VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tValue].isAliveTime = VUHDO_forceBooleanValue(tCheckButton:GetChecked());
+
+	tCheckButton = _G[tPanelName .. "FullDurationCheckButton"];
+	VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tValue].isFullDuration = VUHDO_forceBooleanValue(tCheckButton:GetChecked());
+
+	tComboBox = _G[tPanelName .. "SoundCombo"];
+	local tSoundName = _G[tComboBox:GetName() .. "Text"]:GetText();
+	VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tValue].SOUND = VUHDO_LibSharedMedia:Fetch("sound", tSoundName);
 	VUHDO_lnfComboBoxInitFromModel(tComboBox);
 
-	tColorSwatch = VUHDO_GLOBAL[tPanelName .. "ColorTexture"];
+	tColorSwatch = _G[tPanelName .. "ColorTexture"];
 
 	if (VUHDO_COLOR_SWATCH_MODEL == nil) then
 		VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tValue].color
-		  = VUHDO_deepCopyTable(VUHDO_PANEL_SETUP.BAR_COLORS["DEBUFF" .. VUHDO_DEBUFF_TYPE_CUSTOM]);
+			= VUHDO_deepCopyTable(VUHDO_PANEL_SETUP.BAR_COLORS["DEBUFF" .. VUHDO_DEBUFF_TYPE_CUSTOM]);
 	else
 		VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tValue].color
 			= VUHDO_deepCopyTable(VUHDO_COLOR_SWATCH_MODEL);
@@ -250,15 +265,12 @@ end
 
 
 --
-local tEditBox;
-local tValue;
-local tIndex;
 function VUHDO_deleteCustomDebuffOnClick(aButton)
-	tEditBox = VUHDO_GLOBAL[aButton:GetParent():GetName() .. "EditBox"];
-	tValue = strtrim(tEditBox:GetText());
-	tIndex = VUHDO_getTableIndex(VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED"], tValue);
+	local tEditBox = _G[aButton:GetParent():GetName() .. "EditBox"];
+	local tValue = strtrim(tEditBox:GetText());
+	local tIndex = VUHDO_tableGetKeyFromValue(VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED"], tValue);
 
-	if (tIndex ~= nil and strlen(tValue) > 0) then
+	if (tIndex ~= nil and #tValue > 0) then
 		tremove(VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED"], tIndex);
 		VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tValue] = nil;
 		VUHDO_Msg("(de)buff " .. tValue .. " removed.", 1, 0.4, 0.4);
@@ -276,7 +288,6 @@ end
 
 
 --
-local tName, tSettings;
 function VUHDO_applyToAllCustomDebuffOnClick()
 	for tName, tSettings in pairs(VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"]) do
 		tSettings["isIcon"] = VUHDO_CONFIG.CUSTOM_DEBUFF.isIcon;
@@ -285,7 +296,6 @@ function VUHDO_applyToAllCustomDebuffOnClick()
 		tSettings["animate"] = VUHDO_CONFIG.CUSTOM_DEBUFF.animate;
 		tSettings["timer"] = VUHDO_CONFIG.CUSTOM_DEBUFF.timer;
 		tSettings["isStacks"] = VUHDO_CONFIG.CUSTOM_DEBUFF.isStacks;
-		tSettings["toggleName"] = VUHDO_CONFIG.CUSTOM_DEBUFF.toggleName;
 		if (tSettings["isColor"]) then
 			tSettings["color"] = VUHDO_deepCopyTable(VUHDO_PANEL_SETUP.BAR_COLORS["DEBUFF" .. VUHDO_DEBUFF_TYPE_CUSTOM]);
 		else

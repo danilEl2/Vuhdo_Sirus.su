@@ -1,5 +1,6 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/"
-	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\FrameXML\UI.xsd">
+		xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+		xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\FrameXML\UI.xsd">
 
 	<Script file="VuhDoBuffWatch.lua" />
 	<Script file="VuhDoBuffWatchBuilder.lua" />
@@ -8,7 +9,7 @@
 		<Scripts>
 			<OnLoad>
 				VUHDO_buffSelectDropdownOnLoad();
-			</OnLoad>
+		 </OnLoad>
 		</Scripts>
 	</Frame>
 
@@ -43,8 +44,8 @@
 			<Button name="$parentGlassButton" setAllPoints="true" inherits="SecureUnitButtonTemplate,SecureHandlerEnterLeaveTemplate,SecureHandlerShowHideTemplate">
 				<Scripts>
 					<OnLoad>
-					  self:RegisterForClicks("AnyDown");
-    				self:SetScript("PreClick", VuhDoBuffPreClick);
+						self:RegisterForClicks("AnyDown");
+						self:SetScript("PreClick", VuhDoBuffPreClick);
 						self:SetScript("PostClick", VuhDoBuffPostClick)
 					</OnLoad>
 				</Scripts>
@@ -79,26 +80,6 @@
 								</Offset>
 							</Shadow>
 						</FontString>
-					</Layer>
-				</Layers>
-			</Frame>
-
-			<Frame name="$parentBuffIconTexture" hidden="true">
-				<Size>
-					<AbsDimension x="16" y="16" />
-				</Size>
-				<Anchors>
-					<Anchor point="BOTTOMLEFT" relativePoint="BOTTOMLEFT">
-						<Offset>
-							<AbsDimension x="40" y="0" />
-						</Offset>
-					</Anchor>
-				</Anchors>
-				<Layers>
-					<Layer>
-						<Texture name="$parentTexture" setAllPoints="true" file="interface\icons\spell_holy_prayerofspirit">
-							<TexCoords left="0" right="1" top="0" bottom="1" />
-						</Texture>
 					</Layer>
 				</Layers>
 			</Frame>
@@ -209,7 +190,7 @@
 			<AbsDimension x="30" y="30" />
 		</Size>
 		<Frames>
-			<Frame name="$parentBuffNameLabel" inherits="VuhDoLabelFrameTemplate">
+			<Frame name="$parentBuffNameLabel" inherits="VuhDoLabelFrameTemplate" >
 				<Size>
 					<AbsDimension x="120" y="24" />
 				</Size>
@@ -241,42 +222,40 @@
 					</Layer>
 				</Layers>
 			</Frame>
-			<Frame name="$parentIconTexture">
+			<Button name="$parentIconTexture">
 				<Size>
 					<AbsDimension x="24" y="24" />
 				</Size>
-				<Anchors>
-					<Anchor point="TOPLEFT">
-						<Offset>
-							<AbsDimension x="3" y="-3" />
-						</Offset>
-					</Anchor>
-				</Anchors>
 				<Layers>
 					<Layer>
-						<Texture name="$parentTexture" setAllPoints="true" file="interface\icons\spell_holy_prayerofspirit">
+						<Texture name="$parentTexture" setAllPoints="true">
 							<TexCoords left="0" right="1" top="0" bottom="1" />
 						</Texture>
 					</Layer>
 				</Layers>
-			</Frame>
+				<Scripts>
+					<OnMouseDown>VUHDO_buffWatchOnMouseDown(self:GetParent():GetParent())</OnMouseDown>
+					<OnMouseUp>VUHDO_buffWatchOnMouseUp(self:GetParent():GetParent())</OnMouseUp>
+				</Scripts>
+			</Button>
 		</Frames>
 	</Frame>
 
-	<Frame name="VuhDoBuffWatchMainFrameTemplate" virtual="true" toplevel="true" frameStrata="MEDIUM" movable="true" parent="UIParent" enableMouse="true">
+	<Frame name="VuhDoBuffWatchMainFrameTemplate" virtual="true" toplevel="true" frameStrata="MEDIUM"
+			movable="true" parent="UIParent" enableMouse="true">
 		<Backdrop bgFile="Interface\Tooltips\UI-Tooltip-Background" edgeFile="Interface\Tooltips\UI-Tooltip-Border" tile="true">
-			<BackgroundInsets>
-				<AbsInset left="5" right="5" top="5" bottom="5" />
-			</BackgroundInsets>
-			<TileSize>
-				<AbsValue val="16" />
-			</TileSize>
-			<EdgeSize>
-				<AbsValue val="16" />
-			</EdgeSize>
+				<BackgroundInsets>
+					<AbsInset left="5" right="5" top="5" bottom="5" />
+				</BackgroundInsets>
+				<TileSize>
+					<AbsValue val="16" />
+				</TileSize>
+				<EdgeSize>
+					<AbsValue val="16" />
+				</EdgeSize>
 		</Backdrop>
 		<Frames>
-			<Frame name="$parentInfoLabel" hidden="true" inherits="VuhDoLabelFrameTemplate">
+			<Frame name="$parentInfoLabel" hidden="true" inherits="VuhDoLabelFrameTemplate" >
 				<Size>
 					<AbsDimension x="120" y="24" />
 				</Size>
@@ -318,3 +297,4 @@
 	</Frame>
 
 </Ui>
+

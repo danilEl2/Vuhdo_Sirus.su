@@ -1,83 +1,95 @@
-local VUHDO_PI, VUHDO_2_PI = math.pi, math.pi * 2;
-local WorldMapFrame = WorldMapFrame;
-local GetMouseFocus = GetMouseFocus;
-local GetPlayerFacing = GetPlayerFacing;
-local GetPlayerMapPosition = GetPlayerMapPosition;
-local SetMapToCurrentZone = SetMapToCurrentZone;
+local VUHDO_1_DIV_2_PI_MUL_108 = 108 / math.pi / 2;
+local UnitIsUnit = UnitIsUnit;
 local floor = floor;
-local GetTime = GetTime;
-local VUHDO_atan2 = math.atan2;
-local tOldButton;
+local sOldButton;
+local sOldDistance;
 local sIsDeadOnly;
+local sIsAlways;
 local sIsDistanceText;
 local sScale;
 local VuhDoDirectionFrame;
 local VuhDoDirectionFrameArrow;
 local VuhDoDirectionFrameText;
-
+local VUHDO_setMapToCurrentZone;
+local VUHDO_getDistanceBetween;
+local VUHDO_getUnitDirection;
 
 local VUHDO_RAID = { };
-function VUHDO_directionsInitBurst()
-	VUHDO_RAID = VUHDO_GLOBAL["VUHDO_RAID"];
+function VUHDO_directionsInitLocalOverrides()
+	VUHDO_RAID = _G["VUHDO_RAID"];
+
 	sIsDeadOnly = VUHDO_CONFIG["DIRECTION"]["isDeadOnly"];
+	sIsAlways = VUHDO_CONFIG["DIRECTION"]["isAlways"];
 	sIsDistanceText = VUHDO_CONFIG["DIRECTION"]["isDistanceText"];
 	sScale = VUHDO_CONFIG["DIRECTION"]["scale"] * 0.01;
-	VuhDoDirectionFrame = VUHDO_GLOBAL["VuhDoDirectionFrame"];
-	VuhDoDirectionFrameArrow = VUHDO_GLOBAL["VuhDoDirectionFrameArrow"];
-	VuhDoDirectionFrameText = VUHDO_GLOBAL["VuhDoDirectionFrameText"];
-	tOldButton = nil;
-end
+	sOldButton = nil;
+	sOldDistance = nil;
 
-
-
--- Throttle resetting to current map to avoid conflicts with other addons
-local tLastTime = 0;
-local function VUHDO_setMapToCurrentZone()
-	if (tLastTime + 2 < GetTime()) then
-		SetMapToCurrentZone();
-		tLastTime = GetTime();
-	end
+	VuhDoDirectionFrame = _G["VuhDoDirectionFrame"];
+	VuhDoDirectionFrameArrow = _G["VuhDoDirectionFrameArrow"];
+	VuhDoDirectionFrameText = _G["VuhDoDirectionFrameText"];
+	VUHDO_setMapToCurrentZone = _G["VUHDO_setMapToCurrentZone"];
+	VUHDO_getDistanceBetween = _G["VUHDO_getDistanceBetween"];
+	VUHDO_getUnitDirection = _G["VUHDO_getUnitDirection"];
 end
 
 
 
 --
-local tFacing;
-local function VUHDO_getPlayerFacing()
-	tFacing = GetPlayerFacing();
-	if (tFacing < 0) then
-		tFacing = tFacing + VUHDO_2_PI;
-	end
-	return tFacing;
+function VUHDO_getCellForDirection(aDirection)
+	return floor(aDirection * VUHDO_1_DIV_2_PI_MUL_108 + 0.5) % 108
 end
+local VUHDO_getCellForDirection = VUHDO_getCellForDirection;
 
 
 
 --
-local tPlayerX, tPlayerY;
-local tUnitX, tUnitY;
-local function VUHDO_getUnitDirection(aUnit)
-	if ((WorldMapFrame ~= nil and WorldMapFrame:IsShown())
-	  or (GetMouseFocus() ~= nil and GetMouseFocus():GetName() == nil)) then
-	  return nil;
-	end
-
-	tPlayerX, tPlayerY = GetPlayerMapPosition("player");
-	if ((tPlayerX or 0) + (tPlayerY or 0) <= 0) then
-		VUHDO_setMapToCurrentZone();
-		tPlayerX, tPlayerY = GetPlayerMapPosition("player");
-		if ((tPlayerX or 0) + (tPlayerY or 0) <= 0) then
-			return nil;
-		end
-	end
-
-	tUnitX, tUnitY = GetPlayerMapPosition(aUnit);
-	if ((tUnitX or 0) + (tUnitY or 0) <= 0) then
-		return nil;
-	end
-
-	return VUHDO_PI - VUHDO_atan2(tPlayerX - tUnitX, tUnitY - tPlayerY) - VUHDO_getPlayerFacing();
+local tStartX, tStartY;
+function VUHDO_getTexCoordsForCell(aCell)
+	tStartX, tStartY = (aCell % 9) * 0.109375, floor(aCell / 9) * 0.08203125;
+	return tStartX, tStartX + 0.109375, tStartY, tStartY + 0.08203125;
 end
+local VUHDO_getTexCoordsForCell = VUHDO_getTexCoordsForCell;
+
+
+
+--
+local tQuota;
+local tR, tG;
+local tInvModi;
+function VUHDO_getRedGreenForDistance(aDistance)
+	tQuota = 4 - 0.05 * aDistance;
+
+	if tQuota > 2 then tQuota = 2;
+	elseif tQuota < 0 then tQuota = 0; end
+
+	if tQuota > 1 then
+		tR, tG = 0, 1;
+		tQuota = tQuota - 1;
+	else
+		tR, tG = 1, 0;
+	end
+
+	tInvModi = 1 - tQuota;
+	return tInvModi + tR * tQuota, tG * tInvModi + tQuota;
+end
+local VUHDO_getRedGreenForDistance = VUHDO_getRedGreenForDistance;
+
+
+
+--
+local tInfo;
+function VUHDO_shouldDisplayArrow(aUnit)
+	tInfo = VUHDO_RAID[aUnit];
+	return
+	  not UnitIsUnit("player", aUnit)
+		and tInfo
+		and (not tInfo["range"] or sIsAlways)
+		and (not sIsDeadOnly or tInfo["dead"])
+		and tInfo["connected"]
+		and not tInfo["isPet"];
+end
+local VUHDO_shouldDisplayArrow = VUHDO_shouldDisplayArrow;
 
 
 
@@ -85,89 +97,62 @@ end
 local tUnit;
 local tCell;
 local sLastCell = nil;
-local tStartX, tStartY;
 local tButton = nil;
 local tHeight;
-local tInfo;
 local tDistance;
 local tHeight;
-local tQuota;
-local tR1, tG1, tInvModi;
+local tDestR, tDestG;
 function VUHDO_updateDirectionFrame(aButton)
-	if (aButton ~= nil) then
-		tButton = aButton;
-	elseif (tButton == nil) then
-		return;
-	end
+	if aButton then tButton = aButton;
+	elseif not tButton then return; end
 
 	tUnit = tButton:GetAttribute("unit");
-	tInfo = VUHDO_RAID[tUnit];
 
-	if (tInfo == nil
-		or tInfo["range"]
-		or (sIsDeadOnly and not tInfo["dead"])
-		or not tInfo["connected"]
-		or tInfo["isPet"]) then
+	if not VUHDO_shouldDisplayArrow(tUnit) then
 		VuhDoDirectionFrame["shown"] = false;
 		VuhDoDirectionFrame:Hide();
 		return;
 	end
 
 	tDirection = VUHDO_getUnitDirection(tUnit);
-	if (tDirection == nil) then
+	if not tDirection then
 		VuhDoDirectionFrame["shown"] = false;
 		VuhDoDirectionFrame:Hide();
 		return;
 	end
 
-	tCell = floor(tDirection / VUHDO_2_PI * 108 + 0.5) % 108;
-	if (tCell ~= sLastCell) then
+	tCell = VUHDO_getCellForDirection(tDirection);
+	if tCell ~= sLastCell then
 		sLastCell = tCell;
-		tStartX = (tCell % 9) * 0.109375;
-		tStartY = floor(tCell / 9) * 0.08203125;
-		VuhDoDirectionFrameArrow:SetTexCoord(tStartX, tStartX + 0.109375, tStartY, tStartY + 0.08203125);
+		VuhDoDirectionFrameArrow:SetTexCoord(VUHDO_getTexCoordsForCell(tCell));
 	end
 
-	if (sIsDistanceText) then
+	if sIsDistanceText then
 		tDistance = VUHDO_getDistanceBetween("player", tUnit);
-		if ((tDistance or 0) > 0) then
-			VuhDoDirectionFrameText:SetText(floor(tDistance + 0.5));
-			tQuota = (tDistance - 40) * 0.05;
-			if (tQuota > 2) then
-				tQuota = 2;
-			elseif(tQuota < 0) then
-				tQuota = 0;
+		if (tDistance or 0) > 0 then
+			tDistance = floor(tDistance + 0.5);
+
+			if tDistance ~= sOldDistance then
+				sOldDistance = tDistance;
+
+				VuhDoDirectionFrameText:SetText(tDistance);
+
+				tDestR, tDestG = VUHDO_getRedGreenForDistance(tDistance);
+				VuhDoDirectionFrameText:SetTextColor(tDestR, tDestG, 0.2, 0.8);
+				VuhDoDirectionFrameArrow:SetVertexColor(tDestR, tDestG, 0);
 			end
-			tQuota = 2 - tQuota;
-
-			if (tQuota > 1) then
-				tR1, tG1, tR2, tG2 = 0, 1, 1, 1;
-				tQuota = tQuota - 1;
-			else
-				tR1, tG1, tR2, tG2 = 1, 1, 1, 0;
-			end
-
-			tInvModi = 1 - tQuota;
-			tDestR = tR2 * tInvModi + tR1 * tQuota;
-			tDestG = tG2 * tInvModi + tG1 * tQuota;
-
-			VuhDoDirectionFrameText:SetTextColor(tDestR, tDestG, 0.2, 0.8);
-			VuhDoDirectionFrameArrow:SetVertexColor(tDestR, tDestG, 0);
 		else
 			VuhDoDirectionFrameText:SetText("");
 		end
-	else
-		VuhDoDirectionFrameText:SetText("");
 	end
 
-	if (tOldButton ~= tButton) then
-		tHeight = tButton:GetHeight() * sScale;
+	if sOldButton ~= tButton then
+		sOldButton = tButton;
+		tHeight = tButton:GetHeight() * sScale * tButton:GetEffectiveScale();
 		VuhDoDirectionFrame:SetPoint("CENTER", tButton:GetName(), "CENTER", 0, 0);
 		VuhDoDirectionFrame:SetWidth(tHeight);
 		VuhDoDirectionFrame:SetHeight(tHeight);
 	end
 	VuhDoDirectionFrame:Show();
 	VuhDoDirectionFrame["shown"] = true;
-
-	tOldButton = tButton;
 end

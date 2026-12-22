@@ -1,8 +1,6 @@
-local VUHDO_GLOBAL = getfenv();
-local VUHDO_BUFF_NUM_LOW = { };
+local _;
+local _G = _G;
 
-
-local tNameGroup = { };
 local VUHDO_BUFF_RAID = { };
 local VUHDO_BUFF_RAID_FILTERED = { };
 
@@ -30,6 +28,8 @@ local VUHDO_CLICKED_TARGET = nil;
 local VUHDO_IS_USED_SMART_BUFF;
 
 VUHDO_BUFF_ORDER = { };
+local sEmpty = { };
+local sCooldownAliases = { };
 
 
 
@@ -39,12 +39,11 @@ VUHDO_BUFF_ORDER = { };
 local VUHDO_RAID;
 local VUHDO_RAID_NAMES;
 
-local VUHDO_getBuffVariantMaxTarget;
-local VUHDO_getBuffVariantSingleTarget;
 local VUHDO_tableUniqueAdd;
 local VUHDO_isInSameZone;
 local VUHDO_isInBattleground;
 local VUHDO_brightenTextColor;
+local VUHDO_isConfigDemoUsers;
 
 local UnitBuff = UnitBuff;
 local GetTotemInfo = GetTotemInfo;
@@ -52,41 +51,39 @@ local table = table;
 local strsub = strsub;
 local GetTime = GetTime;
 local GetSpellCooldown = GetSpellCooldown;
-local GetSpellName = GetSpellName;
+local GetSpellBookItemName = GetSpellBookItemName;
 local GetSpellInfo = GetSpellInfo;
 local InCombatLockdown = InCombatLockdown;
-
 local GetWeaponEnchantInfo = GetWeaponEnchantInfo;
+local UnitOnTaxi = UnitOnTaxi;
+local IsSpellInRange = IsSpellInRange;
+local GetShapeshiftFormInfo = GetShapeshiftFormInfo;
+
 local tonumber = tonumber;
-local tinsert = tinsert;
-local floor = floor;
 local pairs = pairs;
 local ipairs = ipairs;
 local twipe = table.wipe;
-local _ = _;
+local format = format;
 
 local sConfig = { };
 local sRebuffSecs;
 local sRebuffPerc;
-local sIsIgnorePets;
+local sGermanOrEnglish = GetLocale() == "deDE" or GetLocale() == "enGB" or GetLocale() == "enUS";
 
 -----------------------------------------------------------------------------
-function VUHDO_buffWatchInitBurst()
+function VUHDO_buffWatchInitLocalOverrides()
+	VUHDO_RAID = _G["VUHDO_RAID"];
+	VUHDO_RAID_NAMES = _G["VUHDO_RAID_NAMES"];
 
-	VUHDO_RAID = VUHDO_GLOBAL["VUHDO_RAID"];
-	VUHDO_RAID_NAMES = VUHDO_GLOBAL["VUHDO_RAID_NAMES"];
-
-	VUHDO_getBuffVariantMaxTarget = VUHDO_GLOBAL["VUHDO_getBuffVariantMaxTarget"];
-	VUHDO_getBuffVariantSingleTarget = VUHDO_GLOBAL["VUHDO_getBuffVariantSingleTarget"];
-	VUHDO_tableUniqueAdd = VUHDO_GLOBAL["VUHDO_tableUniqueAdd"];
-	VUHDO_isInSameZone = VUHDO_GLOBAL["VUHDO_isInSameZone"];
-	VUHDO_isInBattleground = VUHDO_GLOBAL["VUHDO_isInBattleground"];
-	VUHDO_brightenTextColor = VUHDO_GLOBAL["VUHDO_brightenTextColor"];
+	VUHDO_tableUniqueAdd = _G["VUHDO_tableUniqueAdd"];
+	VUHDO_isInSameZone = _G["VUHDO_isInSameZone"];
+	VUHDO_isInBattleground = _G["VUHDO_isInBattleground"];
+	VUHDO_brightenTextColor = _G["VUHDO_brightenTextColor"];
+	VUHDO_isConfigDemoUsers = _G["VUHDO_isConfigDemoUsers"];
 
 	sConfig = VUHDO_BUFF_SETTINGS["CONFIG"];
 	sRebuffSecs = sConfig["REBUFF_MIN_MINUTES"] * 60;
 	sRebuffPerc = sConfig["REBUFF_AT_PERCENT"] * 0.01;
-	sIsIgnorePets = sConfig["IGNORE_PETS"];
 end
 
 ----------------------------------------------------
@@ -94,27 +91,18 @@ end
 
 
 --
-function VUHDO_buffWatchGetNumLow(aMaxVariant)
-	return VUHDO_BUFF_NUM_LOW[aMaxVariant] or 0;
-end
-
-
-
---
 function VUHDO_buffWatchOnMouseDown(aPanel)
-	if (VUHDO_mayMoveHealPanels()) then
-		aPanel:StartMoving();
-	end
+	if VUHDO_mayMoveHealPanels() then aPanel:StartMoving(); end
 end
 
 
 
 --
 function VUHDO_buffWatchOnMouseUp(aPanel)
-	if (VUHDO_mayMoveHealPanels()) then
+	if VUHDO_mayMoveHealPanels() then
 		aPanel:StopMovingOrSizing();
 
-		tCoords = VUHDO_BUFF_SETTINGS["CONFIG"]["POSITION"];
+		local tCoords = VUHDO_BUFF_SETTINGS["CONFIG"]["POSITION"];
 		tCoords["point"], _, tCoords["relativePoint"], tCoords["x"], tCoords["y"] = aPanel:GetPoint();
 	end
 end
@@ -133,65 +121,31 @@ end
 
 
 --
-local tLowTarget;
-local tVariants;
-local tMaxVariant;
 function VUHDO_isUseSingleBuff(aSwatch)
-	tVariants = aSwatch:GetAttribute("buff");
-	tMaxVariant = VUHDO_getBuffVariantMaxTarget(tVariants);
-	tLowTarget = aSwatch:GetAttribute("lowtarget");
+	if VUHDO_BUFF_TARGET_SINGLE ~= aSwatch:GetAttribute("buff")[2] then	return false;
+	elseif aSwatch:GetAttribute("lowtarget") == nil or InCombatLockdown() then return 2;
+	else return true; end
+end
 
-	if (#tVariants <= 1 and VUHDO_BUFF_TARGET_SINGLE ~= tMaxVariant[2]) then
-		return false;
-	end
 
-	if (not VUHDO_BUFFS[tMaxVariant[1]]["present"]) then
-		if (tLowTarget == nil) then
-			return 2;
-		end
 
-		return true;
-	end
-
-	if ("always" == sConfig["GROUP_SPELL_VERSION"]) then
-		return false;
-	elseif ("never" == sConfig["GROUP_SPELL_VERSION"]) then
-		return true;
-	end
-
-	if (InCombatLockdown()) then
-		return false;
-	end
-
-	if (not VUHDO_GROUPS_BUFFS[tMaxVariant[2]] and VUHDO_BUFF_TARGET_SINGLE ~= tMaxVariant[2]) then
-		return false;
-	end
-
-	if (tLowTarget == nil) then
-		if (VUHDO_BUFF_TARGET_SINGLE == tMaxVariant[2]) then
-			return 2;
-		else
-			return false;
-		end
-	end
-
-	tNumLow = VUHDO_NUM_LOWS[aSwatch:GetName()] or 0;
-	if (tNumLow == 0) then
-		return false;
-	elseif (tNumLow >= sConfig["AT_LEAST_MISSING"] and VUHDO_GROUPS_BUFFS[tMaxVariant[2]]) then
-		return false;
-	end
-
-	return true;
+local function VUHDO_getWeaponEnchantMacroText(anEnchantName, aTargetType)
+	return format("/use [@none] %s\n/use %d\n/click StaticPopup1Button1",
+		anEnchantName, VUHDO_BUFF_TARGET_ENCHANT == aTargetType and 16 or 17);
 end
 
 
 
 --
-local function VUHDO_setupBuffButtonAttributes(aModifierKey, aButtonId, anActionName, aButton)
-	if (anActionName ~= nil and anActionName ~= "") then
-		aButton:SetAttribute(aModifierKey .. "type" .. aButtonId, "spell");
-		aButton:SetAttribute(aModifierKey .. "spell" .. aButtonId, anActionName);
+local function VUHDO_setupBuffButtonAttributes(aModifierKey, aButtonId, anActionName, aButton, aTargetType)
+	if not VUHDO_strempty(anActionName) then
+		if VUHDO_BUFF_TARGET_ENCHANT == aTargetType or VUHDO_BUFF_TARGET_ENCHANT_OFF == aTargetType then
+			aButton:SetAttribute(aModifierKey .. "type" .. aButtonId, "macro");
+			aButton:SetAttribute(aModifierKey .. "macrotext" .. aButtonId, VUHDO_getWeaponEnchantMacroText(anActionName, aTargetType));
+		else
+			aButton:SetAttribute(aModifierKey .. "type" .. aButtonId, "spell");
+			aButton:SetAttribute(aModifierKey .. "spell" .. aButtonId, anActionName);
+		end
 	else
 		aButton:SetAttribute(aModifierKey .. "type" .. aButtonId, "");
 	end
@@ -201,37 +155,22 @@ end
 
 --
 function VUHDO_setupAllBuffButtonUnits(aButton, aUnit)
-	if (not InCombatLockdown()) then
-		if (aUnit == nil) then
-			aUnit = "_foo";
-		end
-		aButton:SetAttribute("unit", aUnit);
+	if not InCombatLockdown() then
+		aButton:SetAttribute("unit", aUnit or "_foo");
 	end
 end
 
 
 
 --
-local tSpellDescr;
-local tModiKey, tButtonId;
-function VUHDO_setupAllBuffButtonsTo(aButton, aBuffName, aUnit, aMaxTargetBuff)
-
-	if (InCombatLockdown()) then
-		return;
-	end
+--local tModiKey, tButtonId;
+function VUHDO_setupAllBuffButtonsTo(aButton, aBuffName, aUnit, aTargetType)
+	if InCombatLockdown() then return; end
 
 	VUHDO_setupAllBuffButtonUnits(aButton, aUnit);
-
-	for _, tSpellDescr in pairs(VUHDO_SPELL_ASSIGNMENTS) do
-		tModiKey = tSpellDescr[1];
-		tButtonId = tonumber(tSpellDescr[2]);
-
-		if (tButtonId == 2) then
-			VUHDO_setupBuffButtonAttributes(tModiKey, tButtonId, nil, aButton);
-		elseif (tButtonId == 1) then
-			VUHDO_setupBuffButtonAttributes(tModiKey, tButtonId, aBuffName, aButton);
-		else
-			VUHDO_setupBuffButtonAttributes(tModiKey, tButtonId, aMaxTargetBuff, aButton);
+	for _, tWithMinus in pairs(VUHDO_MODIFIER_KEYS) do
+		for tCnt = 1, VUHDO_NUM_MOUSE_BUTTONS do
+			VUHDO_setupBuffButtonAttributes(tWithMinus, tCnt, tCnt ~= 2 and aBuffName or nil, aButton, aTargetType);
 		end
 	end
 end
@@ -247,112 +186,74 @@ end
 
 --
 function VUHDO_buffSelectDropdown_Initialize(_, _)
-	if (VUHDO_CLICKED_BUFF == nil or VUHDO_CLICKED_TARGET == nil or InCombatLockdown()) then
+	if VUHDO_CLICKED_BUFF == nil or VUHDO_CLICKED_TARGET == nil or InCombatLockdown() then
 		return;
 	end
 
-	local tCategSepc = VUHDO_getBuffCategory(VUHDO_CLICKED_BUFF);
-	local tCategName = strsub(tCategSepc, 3);
-	local tCateg = VUHDO_CLASS_BUFFS[VUHDO_PLAYER_CLASS][tCategSepc];
+	local tCategName = VUHDO_getBuffCategoryName(VUHDO_CLICKED_BUFF[1], VUHDO_CLICKED_BUFF[2]);
+	local tCateg = VUHDO_getPlayerClassBuffs()[tCategName];
 	local tSettings = VUHDO_BUFF_SETTINGS[tCategName];
-	local tMaxVariant = VUHDO_getBuffVariantMaxTarget(tCateg[1]);
-	local tMaxTarget = tMaxVariant[2];
+	local tTargetType = tCateg[1][2];
 
---	if (VUHDO_BUFF_TARGET_GROUP == tMaxTarget) then
---		local tCnt;
---		for tCnt = 1,8 do
---			local tGroupName = VUHDO_HEADER_TEXTS[tCnt];
---
---			local tInfo;
---			tInfo = UIDropDownMenu_CreateInfo();
---			tInfo.text = tGroupName;
---			tInfo.keepShownOnClick = true;
---			tInfo.arg1 = tCategName;
---			tInfo.arg2 = tCnt;
---			tInfo.func = VUHDO_buffSelectDropdownGroupSelected;
---			tInfo.checked = tSettings["groups"][tCnt];
---			UIDropDownMenu_AddButton(tInfo);
---		end
---	else
-
-	if (VUHDO_BUFF_TARGET_RAID == tMaxTarget or VUHDO_BUFF_TARGET_SINGLE == tMaxTarget) then
-		local tInfo;
-		local tText;
-		tInfo = UIDropDownMenu_CreateInfo();
-		tInfo.text = VUHDO_I18N_TRACK_BUFFS_FOR;
-		tInfo.isTitle = true;
-		UIDropDownMenu_AddButton(tInfo);
-
-		for _, tFilter in pairs(VUHDO_BUFF_FILTER_COMBO_TABLE) do
-			tText = tFilter[2];
-			tInfo.text = tText;
-			tInfo.checked = VUHDO_BUFF_SETTINGS[tCategName]["filter"][tFilter[1]];
-			tInfo.arg1 = tCategName;
-			tInfo.arg2 = tFilter[1];
-			tInfo.func = VUHDO_buffSelectDropdownFilterSelected;
-			tInfo.isTitle = false;
-			tInfo.disabled = false;
-
-			UIDropDownMenu_AddButton(tInfo);
-		end
-
-	elseif (#tCateg > 1) then
-		local tCategBuff;
+	if #tCateg > 1 then
 		local tInfo;
 
 		for _, tCategBuff in ipairs(tCateg) do
-			local tSingleBuff = VUHDO_getBuffVariantSingleTarget(tCategBuff)[1];
+			local tBuffName = tCategBuff[1];
 
-			local tTargetType = strsub(VUHDO_CLICKED_TARGET, 1, 1);
-			local tSelected;
-			local tTargetGroup;
-			if ("C" == tTargetType) then
-				tTargetGroup = strsub(VUHDO_CLICKED_TARGET, 2);
-				tSelected = tSettings["classes"][tTargetGroup] == tSingleBuff;
-			else
-				tSelected = tSettings["buff"] == tSingleBuff;
-			end
-
-			if (VUHDO_BUFFS[tSingleBuff] ~= nil and VUHDO_BUFFS[tSingleBuff].present) then
+			if VUHDO_BUFFS[tBuffName] then
 				tInfo = UIDropDownMenu_CreateInfo();
-				tInfo.text = tSingleBuff;
-				tInfo.keepShownOnClick = false;
-				tInfo.icon = VUHDO_BUFFS[tSingleBuff].icon;
-				tInfo.arg1 = tCategName
-				if ("C" == tTargetType) then
-					tInfo.func = VUHDO_buffSelectDropdownClassSelected;
-					tInfo.arg2 = tTargetGroup .. "#" .. tSingleBuff;
-				else
-					tInfo.func = VUHDO_buffSelectDropdownBuffSelected;
-					tInfo.arg2 = tSingleBuff;
-				end
+				tInfo["text"] = tBuffName;
+				tInfo["keepShownOnClick"] = false;
+				tInfo["icon"] = VUHDO_BUFFS[tBuffName]["icon"];
+				tInfo["arg1"] = tCategName;
+				tInfo["func"] = VUHDO_buffSelectDropdownBuffSelected;
+				tInfo["arg2"] = tBuffName;
 
-				tInfo.checked = tSelected;
+				tInfo["checked"] = tSettings["buff"] == tBuffName;
 				UIDropDownMenu_AddButton(tInfo);
 			end
 
 		end
+
+	elseif VUHDO_BUFF_TARGET_RAID == tTargetType or VUHDO_BUFF_TARGET_SINGLE == tTargetType then
+		local tInfo;
+		local tText;
+		tInfo = UIDropDownMenu_CreateInfo();
+		tInfo["text"] = VUHDO_I18N_TRACK_BUFFS_FOR;
+		tInfo["isTitle"] = true;
+		tInfo["notCheckable"] = true;
+		UIDropDownMenu_AddButton(tInfo);
+
+		for _, tFilter in pairs(VUHDO_BUFF_FILTER_COMBO_TABLE) do
+			tInfo = UIDropDownMenu_CreateInfo();
+			tText = tFilter[2];
+			tInfo["text"] = tText;
+			tInfo["checked"] = VUHDO_BUFF_SETTINGS[tCategName]["filter"][tFilter[1]];
+			tInfo["arg1"] = tCategName;
+			tInfo["arg2"] = tFilter[1];
+			tInfo["func"] = VUHDO_buffSelectDropdownFilterSelected;
+			tInfo["isTitle"] = false;
+			tInfo["disabled"] = false;
+
+			UIDropDownMenu_AddButton(tInfo);
+		end
+
 	else
 		VuhDoBuffSelectDropdown:Hide();
 
 		local tTargetType = strsub(VUHDO_CLICKED_TARGET, 1, 1);
-		if (tTargetType == "N") then
-			local tName;
+		if tTargetType == "N" then
 			local tSelName = nil;
 			local tNextSel = false;
-			if (VUHDO_RAID_NAMES[tSettings["name"]] ~= nil) then
+			if VUHDO_RAID_NAMES[tSettings["name"]] then
 				for tName, _ in pairs(VUHDO_RAID_NAMES) do
-					if (tName ~= "player") then
-						if (tSelName == nil or tNextSel) then
+					if tName ~= "player" then
+						if tSelName == nil or tNextSel then
 							tSelName = tName;
-
-							if (tNextSel) then
-								break;
-							end
+							if tNextSel then break; end
 						end
-						if (tName == tSettings["name"]) then
-							tNextSel = true;
-						end
+						if tName == tSettings["name"] then tNextSel = true; end
 					end
 				end
 
@@ -369,57 +270,26 @@ end
 
 
 --
---function VUHDO_buffSelectDropdownGroupSelected(_, aCategoryName, aGroupNum)
---	if (aCategoryName ~= nil) then
---		VUHDO_BUFF_SETTINGS[aCategoryName]["groups"][aGroupNum] = not VUHDO_BUFF_SETTINGS[aCategoryName]["groups"][aGroupNum];
---		VUHDO_reloadBuffPanel();
---	end
---end
-
-
-
---
-function VUHDO_buffSelectDropdownClassSelected(_, aCategoryName, aClassBuffName)
-	if (aCategoryName ~= nil) then
-		local tClassBuff = VUHDO_splitString(aClassBuffName, "#");
-		VUHDO_BUFF_SETTINGS[aCategoryName]["classes"][tClassBuff[1]] = tClassBuff[2];
-		VUHDO_reloadBuffPanel();
-
-		if (strsub(VUHDO_I18N_BUFFC_BLESSING, 3) == aCategoryName) then
-			VUHDO_sendPallyPowerBlessingUpdate(tClassBuff[2], tClassBuff[1]);
-		end
-	end
-end
-
-
-
---
 function VUHDO_buffSelectDropdownBuffSelected(_, aCategoryName, aBuffName)
-	if (aCategoryName ~= nil) then
+	if aCategoryName then
 		VUHDO_BUFF_SETTINGS[aCategoryName]["buff"] = aBuffName;
 		VUHDO_reloadBuffPanel();
-
-		if (strsub(VUHDO_I18N_BUFFC_AURA, 3) == aCategoryName) then
-			VUHDO_sendPallyPowerAuraUpdate(aBuffName);
-		end
 	end
 end
 
 
 
 --
-function VUHDO_buffSelectDropdownFilterSelected(aFrame, aCategName, aFilterValue)
-	if (aCategName ~= nil) then
+function VUHDO_buffSelectDropdownFilterSelected(_, aCategName, aFilterValue)
+	if aCategName then
 		local tAllFilters = VUHDO_BUFF_SETTINGS[aCategName]["filter"];
-		if (VUHDO_ID_ALL == aFilterValue) then
+		if VUHDO_ID_ALL == aFilterValue then
 			twipe(tAllFilters);
 			tAllFilters[VUHDO_ID_ALL] = true;
 		else
-			if (tAllFilters[aFilterValue]) then
-				tAllFilters[aFilterValue] = nil;
-			else
-				tAllFilters[aFilterValue] = true;
-			end
+			if tAllFilters[aFilterValue] then tAllFilters[aFilterValue] = nil;
+			else tAllFilters[aFilterValue] = true; end
+
 			tAllFilters[VUHDO_ID_ALL] = nil;
 		end
 
@@ -432,83 +302,56 @@ end
 --
 function VuhDoBuffPreClick(aButton, aMouseButton)
 	local tSwatch = aButton:GetParent();
-	local tVariants = tSwatch:GetAttribute("buff");
-	local tSuffix = SecureButton_GetButtonSuffix(aMouseButton);
+	local tVariant = tSwatch:GetAttribute("buff");
 
-	if (2 == tonumber(tSuffix)) then
-		VUHDO_CLICKED_BUFF = tVariants[1][1];
+	if "RightButton" == aMouseButton then
+		VUHDO_CLICKED_BUFF = tVariant;
 		VUHDO_CLICKED_TARGET = tSwatch:GetAttribute("target");
 		ToggleDropDownMenu(1, nil, VuhDoBuffSelectDropdown, aButton:GetName(), 0, -5);
 	end
 
 	VUHDO_IS_USED_SMART_BUFF = VUHDO_isUseSingleBuff(tSwatch);
+	local tBuff = tVariant[1];
 
-	if (2 == VUHDO_IS_USED_SMART_BUFF and aMouseButton == "LeftButton") then
-		UIErrorsFrame:AddMessage(VUHDO_I18N_SMARTBUFF_ERR_2 .. VUHDO_getBuffVariantSingleTarget(tVariants)[1], 1, 0.1, 0.1, 1);
-		VUHDO_setupAllBuffButtonsTo(aButton, "", "", "");
+	if 2 == VUHDO_IS_USED_SMART_BUFF and aMouseButton == "LeftButton" then
+		UIErrorsFrame:AddMessage(VUHDO_I18N_SMARTBUFF_ERR_2 .. tBuff, 1, 0.1, 0.1, 1);
+		VUHDO_setupAllBuffButtonsTo(aButton, "", "", nil);
 		return;
 	end
 
-	local tTarget;
-	if (VUHDO_IS_USED_SMART_BUFF) then
-		tTarget = tSwatch:GetAttribute("lowtarget");
-		local tBuff = VUHDO_getBuffVariantSingleTarget(tVariants)[1];
-		VUHDO_setupAllBuffButtonsTo(aButton, tBuff, tTarget, VUHDO_getBuffVariantMaxTarget(tVariants)[1]);
-	else
-		tTarget = tSwatch:GetAttribute("goodtarget");
-		local tBuff = VUHDO_getBuffVariantMaxTarget(tVariants)[1];
-		VUHDO_setupAllBuffButtonsTo(aButton, tBuff, tTarget, VUHDO_getBuffVariantMaxTarget(tVariants)[1]);
-	end
+	local tTarget = VUHDO_IS_USED_SMART_BUFF
+		and tSwatch:GetAttribute("lowtarget") or tSwatch:GetAttribute("goodtarget");
 
-	if (tTarget == nil and aMouseButton ~= "RightButton") then
-		UIErrorsFrame:AddMessage(VUHDO_I18N_SMARTBUFF_ERR_2 .. VUHDO_getBuffVariantSingleTarget(tVariants)[1], 1, 0.1, 0.1, 1);
+	VUHDO_setupAllBuffButtonsTo(aButton, tBuff, tTarget, tVariant[2]);
+
+	if not tTarget and aMouseButton ~= "RightButton" then
+		UIErrorsFrame:AddMessage(VUHDO_I18N_SMARTBUFF_ERR_2 .. tBuff, 1, 0.1, 0.1, 1);
 	end
 end
 
 
 
 --
-local tSwatch;
-local tVariants;
 function VuhDoBuffPostClick(aButton, aMouseButton)
-	if (VUHDO_IS_USED_SMART_BUFF) then
-		tSwatch = aButton:GetParent();
-		tVariants = tSwatch:GetAttribute("buff");
-		tTarget = tSwatch:GetAttribute("goodtarget");
-		tBuff = VUHDO_getBuffVariantMaxTarget(tVariants)[1];
-		VUHDO_setupAllBuffButtonsTo(aButton, tBuff, tTarget, tBuff);
+	if VUHDO_IS_USED_SMART_BUFF then
+		local tVariant = aButton:GetParent():GetAttribute("buff");
+		VUHDO_setupAllBuffButtonsTo(aButton, tVariant[1], aButton:GetParent():GetAttribute("goodtarget"), tVariant[2]);
 	end
 end
 
 
 
 --
-local tUniqueBuffs = { };
-local tUniqueCategs = { };
-local tEmptyArray = { };
-local tCategName;
-local tAllBuffs;
-local tCategBuffs;
-local tVariant;
-local tSpellName;
 function VUHDO_getAllUniqueSpells()
-	twipe(tUniqueBuffs);
-	twipe(tUniqueCategs);
+	local tUniqueBuffs = { };
+	local tUniqueCategs = { };
 
-	tAllBuffs = VUHDO_CLASS_BUFFS[VUHDO_PLAYER_CLASS];
-
-	if (tAllBuffs == nil) then
-		return tEmptyArray, tEmptyArray;
-	end
-
-	for tCategName, tCategBuffs in pairs(tAllBuffs) do
-		tVariant = tCategBuffs[1];
-		tSpellName = tVariant[1][1];
-		if (VUHDO_BUFFS[tSpellName] ~= nil and VUHDO_BUFFS[tSpellName]["present"] and VUHDO_BUFF_TARGET_UNIQUE == tVariant[1][2]) then
-			tinsert(tUniqueBuffs, tSpellName);
-			tUniqueCategs[tSpellName] = strsub(tCategName, 3);
+	for tCategName, tCategBuffs in pairs(VUHDO_getPlayerClassBuffs()) do
+		local tSpellName = tCategBuffs[1][1];
+		if VUHDO_BUFFS[tSpellName] and VUHDO_BUFF_TARGET_UNIQUE == tCategBuffs[1][2] then
+			tUniqueBuffs[#tUniqueBuffs + 1] = tSpellName;
+			tUniqueCategs[tSpellName] = tCategName;
 		end
-
 	end
 
 	return tUniqueBuffs, tUniqueCategs;
@@ -517,68 +360,39 @@ end
 
 
 --
-local tAllBuffs;
-local tCateg, tCategSpells;
-local tBuffInfo;
-local function VUHDO_initDynamicBuffArray()
-	tAllBuffs = VUHDO_CLASS_BUFFS[VUHDO_PLAYER_CLASS];
-
-	if (tAllBuffs == nil) then
-		return false;
-	end
-
-	for _, tCateg in pairs(tAllBuffs) do
-		for _, tCategSpells in pairs(tCateg) do
-			for _, tBuffInfo in pairs(tCategSpells) do
-				VUHDO_BUFFS[tBuffInfo[1]] = { ["present"] = false };
-			end
-		end
-	end
-end
-
-
-
-local VUHDO_BLACKLIST_BUFFS = {
-	[VUHDO_SPELL_ID_BUFF_VIGILANCE] = "Interface\\Icons\\Spell_Nature_Sleep", -- "Wachsamkeit" gibt's einmal als racial und als warri-talent
-}
-
-
-
---
-local tCnt;
-local tSpellName;
-local tIcon;
 function VUHDO_initBuffsFromSpellBook()
 
-	VUHDO_initDynamicBuffArray();
+	local tSpellName, tSpellId, tIcon;
 
-	for tCnt = 1, 99999 do
-		tSpellName, _ = GetSpellName(tCnt, BOOKTYPE_SPELL);
-		if (tSpellName == nil) then
-			break;
-		end
+	if "HUNTER" == VUHDO_PLAYER_CLASS then
+		VUHDO_BUFFS[VUHDO_SPELL_ID.BUFF_ASPECT_OF_THE_IRON_HAWK] = {
+			["icon"] = select(3, GetSpellInfo(109260)),
+			["id"] = 109260,
+		};
 
-		if (VUHDO_BUFFS[tSpellName] ~= nil and not VUHDO_BUFFS[tSpellName]["present"]) then
-			_, _, tIcon = GetSpellInfo(tCnt, BOOKTYPE_SPELL);
-			if (VUHDO_BLACKLIST_BUFFS[tSpellName] ~= tIcon) then
+		tinsert(VUHDO_getPlayerClassBuffs()[VUHDO_I18N_BUFFC_ASPECT],
+			{ VUHDO_SPELL_ID.BUFF_ASPECT_OF_THE_IRON_HAWK, VUHDO_BUFF_TARGET_SELF }
+		);
+	end
+
+	for _, tCateg in pairs(VUHDO_getPlayerClassBuffs()) do
+		for _, tCategSpells in pairs(tCateg) do
+			tSpellName = tCategSpells[1];
+			_, tSpellId = GetSpellBookItemInfo(tSpellName);
+			if tSpellId then
+				_, _, tIcon = GetSpellInfo(tSpellId);
 				VUHDO_BUFFS[tSpellName] = {
-					["present"] = true,
 					["icon"] = tIcon,
-					["id"] = tCnt,
-					["booktype"] = BOOKTYPE_SPELL,
+					["id"] = tSpellId
 				};
 			end
 		end
 	end
 
-	if (VUHDO_PLAYER_CLASS == "WARRIOR") then
-		_, _, tIcon = GetSpellInfo(50720)
-		VUHDO_BUFFS[VUHDO_SPELL_ID_BUFF_VIGILANCE] = {
-			["present"] = true,
-			["icon"] = tIcon,
-			["id"] = 50720,
-			["booktype"] = nil,
-		};
+	for tClassName, _ in pairs(VUHDO_CLASS_BUFFS) do
+		if VUHDO_PLAYER_CLASS ~= tClassName then
+			VUHDO_CLASS_BUFFS[tClassName] = nil;
+		end
 	end
 
 end
@@ -586,34 +400,11 @@ end
 
 
 --
---local tCnt;
---local tGroups = {};
---local function VUHDO_getValidBuffGroups(someSettings)
---	twipe(tGroups);
---
---	for tCnt = 1, 8 do
---		if (someSettings["groups"][tCnt]) then
---			tinsert(tGroups, tCnt);
---		end
---	end
---
---	return tGroups;
---end
-
-
-
---
-local tClassBuffs;
-local tCategBuffs, tBuffVariants, tVariant, tCategName;
-function VUHDO_getBuffCategory(aBuffName)
-	tClassBuffs = VUHDO_CLASS_BUFFS[VUHDO_PLAYER_CLASS];
-
-	for tCategName, tCategBuffs in pairs(tClassBuffs) do
-		for _, tBuffVariants in pairs(tCategBuffs) do
-			for _, tVariant in pairs(tBuffVariants) do
-				if (aBuffName == tVariant[1]) then
-					return tCategName;
-				end
+function VUHDO_getBuffCategoryName(aBuffName, aTargetType)
+	for tCategName, tCategBuffs in pairs(VUHDO_getPlayerClassBuffs()) do
+		for _, tBuffVariant in pairs(tCategBuffs) do
+			if aBuffName == tBuffVariant[1] and aTargetType == tBuffVariant[2] then
+				return tCategName;
 			end
 		end
 	end
@@ -624,41 +415,19 @@ end
 
 
 --
-local function VUHDO_isBuffGroupEmpty(aTargetCode)
-
---	if ("G" == tCode) then
---		tGroup = VUHDO_GROUPS[tonumber(strsub(aTargetCode, 2))];
---		return tGroup == nil or #tGroup == 0;
---	else
-	if ("C" == strsub(aTargetCode, 1, 1)) then
-		return #VUHDO_BUFF_GROUPS[strsub(aTargetCode, 2)] == 0;
-	else
-		return false;
-	end
-end
-
-
-
---
-local tBuffOrder;
 local tInfo;
-local tEmpty = { };
 local function VUHDO_setUnitMissBuff(aUnit, aCategSpec, someVariants, aCategName)
-	if (not (VUHDO_BUFF_SETTINGS[aCategName]["missingColor"] or tEmpty)["show"]) then
-		return;
-	end
+	if not (VUHDO_BUFF_SETTINGS[aCategName]["missingColor"] or sEmpty)["show"] then return; end
 
 	tInfo = VUHDO_RAID[aUnit];
-	tBuffOrder = VUHDO_BUFF_ORDER[aCategSpec];
-	if (tBuffOrder ~= nil and tInfo ~= nil) then
+	if tInfo then
 		-- Don't show missing buffs on vehicles
-		if (tInfo["isPet"] and VUHDO_RAID[tInfo["ownerUnit"]] ~= nil
-			and VUHDO_RAID[tInfo["ownerUnit"]]["isVehicle"]) then
+		if tInfo["isPet"] and VUHDO_RAID[tInfo["ownerUnit"]] and VUHDO_RAID[tInfo["ownerUnit"]]["isVehicle"] then
 			return;
 		end
 
-		if (tInfo["missbuff"] == nil or tInfo["missbuff"] > tBuffOrder) then
-			tInfo["missbuff"] = tBuffOrder;
+		if not tInfo["missbuff"] or tInfo["missbuff"] > VUHDO_BUFF_ORDER[aCategSpec] then
+			tInfo["missbuff"] = VUHDO_BUFF_ORDER[aCategSpec];
 			tInfo["mibucateg"] = aCategName;
 			tInfo["mibuvariants"] = someVariants;
 		end
@@ -668,33 +437,7 @@ end
 
 
 --
--- Single-pass HELPFUL aura scan → name → {texture, count, start, expiration} (#32).
-local tAuraScanMap = { };
-local function VUHDO_scanUnitBuffMap(aUnit)
-	twipe(tAuraScanMap);
-	local tCnt, tBuffName, tTexture, tCount, tStart, tRest;
-	for tCnt = 1, 40 do
-		tBuffName, _, tTexture, tCount, _, tStart, tRest = UnitBuff(aUnit, tCnt);
-		if (tBuffName == nil) then
-			break;
-		end
-		tAuraScanMap[tBuffName] = { tTexture, tCount or 0, tStart or 0, tRest or 0 };
-	end
-	return tAuraScanMap;
-end
-
-local function VUHDO_lookupBuffFromScan(aScan, aBuffName)
-	if (aBuffName == nil or aScan == nil) then
-		return nil;
-	end
-	return aScan[aBuffName];
-end
-
---
-local tUnit;
-local tTexture, tStart, tRest;
-local tMaxVariant;
-local tSingleVariant;
+local tTexture, tStart, tRest, tDuration;
 local tMissGroup = { };
 local tLowGroup = { };
 local tOkayGroup = { };
@@ -702,24 +445,19 @@ local tOorGroup = { };
 local tGoodTarget;
 local tLowestRest;
 local tLowestUnit;
-local tTotemNum, tTotemFound, tStart;
-local tDuration;
-local tRestIsRemaining;
+local tTotemFound, tStart;
 local tNow;
 local tInRange;
 local tCount;
 local tMaxCount;
-local tName;
 local tIsWatchUnit;
-local tInfo, tOwner;
+local tInfo;
 local tCategName;
 local tIsAvailable;
-local tAuraHit;
-local tUnitAuraScan;
-local function VUHDO_getMissingBuffs(someBuffVariants, someUnits, aCategSpec)
-	tMaxVariant = VUHDO_getBuffVariantMaxTarget(someBuffVariants);
-	tSingleVariant = VUHDO_getBuffVariantSingleTarget(someBuffVariants);
-	tCategName = strsub(aCategSpec, 3);
+local tIsNotInBattleground;
+local tBuffGroup;
+local function VUHDO_getMissingBuffs(aBuffInfo, someUnits, aCategSpec)
+	tCategName = aCategSpec;
 	twipe(tMissGroup);
 	twipe(tLowGroup);
 	twipe(tOkayGroup);
@@ -730,127 +468,88 @@ local function VUHDO_getMissingBuffs(someBuffVariants, someUnits, aCategSpec)
 	tNow = GetTime();
 	tMaxCount = 0;
 
+	if UnitOnTaxi("player") and VUHDO_BUFF_TARGET_SELF ~= aBuffInfo[2] then
+		return tMissGroup, tLowGroup, tGoodTarget, tLowestRest, tLowestUnit, tOkayGroup, tOorGroup, tMaxCount;
+	end
+
+	tIsNotInBattleground = not VUHDO_isInBattleground();
 	for _, tUnit in pairs(someUnits) do
 		tInfo = VUHDO_RAID[tUnit];
 
-		if ("focus" == tUnit or "target" == tUnit or tInfo == nil) then
-  		tIsWatchUnit = false;
-		elseif ("player" == tUnit) then
+		if "focus" == tUnit or "target" == tUnit or tInfo == nil or tInfo["isPet"] then
+			tIsWatchUnit = false;
+		elseif "player" == tUnit then
 			tIsWatchUnit = true;
-		elseif (VUHDO_isInSameZone(tUnit) and (tInfo["visible"] or not VUHDO_isInBattleground())) then
-			tOwner = tInfo["ownerUnit"];
-			tIsWatchUnit
-			  = tOwner == nil
-				or VUHDO_RAID[tOwner] == nil
-				or (not sIsIgnorePets and VUHDO_RAID[tOwner]["classId"] ~= VUHDO_ID_WARLOCKS);
+		elseif VUHDO_isInSameZone(tUnit) and (tInfo["visible"] or tIsNotInBattleground) then
+			tIsWatchUnit = true;
 		else
-  		tIsWatchUnit = false;
+			tIsWatchUnit = false;
 		end
 
-		if (tIsWatchUnit) then
-			tInRange = tInfo["baseRange"];
+		if tIsWatchUnit then
+			tInRange = (IsSpellInRange(aBuffInfo[1], tUnit) == 1) or tInfo["baseRange"];
 			tIsAvailable = tInfo["connected"] and not tInfo["dead"];
-			if (not tInRange and tIsAvailable) then
-				tinsert(tOorGroup, tUnit);
-			end
 
-			tRestIsRemaining = false;
-			if (7 == tMaxVariant[2]) then -- VUHDO_BUFF_TARGET_TOTEM
-			  tRest = 0;
-				tCount = 0;
-				tTexture = nil;
-				for tTotemNum = 1, 4 do
-					_, tName, tStart, tDuration, tTexture = GetTotemInfo(tTotemNum);
-					if (tTexture == VUHDO_BUFFS[tMaxVariant[1]]["icon"]) then
-						-- GetTotemInfo: startTime + duration. Remaining is already seconds.
-						tDuration = tDuration or 0;
-						tRest = tDuration - (tNow - (tStart or tNow));
-						if (tRest < 0) then
-							tRest = 0;
-						end
-						-- Rebuff percent uses duration, not the absolute startTime.
-						tStart = tDuration;
-						tRestIsRemaining = true;
-						break;
-					else
-						tTexture = nil;
+			_, _, tTexture, tCount, _, tStart, tRest, _, _ = UnitBuff(tUnit, aBuffInfo[1]);
+
+			if not tTexture then
+				for tCnt = 3, 10 do
+					tBuffGroup = aBuffInfo[tCnt];
+					if not tBuffGroup then break; end
+
+					for _, tSameGroupBuff in pairs(tBuffGroup) do
+						_, _, tTexture, tCount, _, tStart, tRest, _, _ = UnitBuff(tUnit, tSameGroupBuff);
+						if tTexture then break; end
 					end
-				end
 
-			else
-				-- One UnitBuff index pass per unit, then name lookups (#32).
-				tUnitAuraScan = VUHDO_scanUnitBuffMap(tUnit);
-				tAuraHit = VUHDO_lookupBuffFromScan(tUnitAuraScan, tMaxVariant[1]);
-				if (tAuraHit == nil and tMaxVariant[1] ~= tSingleVariant[1]) then
-					tAuraHit = VUHDO_lookupBuffFromScan(tUnitAuraScan, tSingleVariant[1]);
-				end
-				if (tAuraHit == nil and tSingleVariant[3] ~= nil) then
-					tAuraHit = VUHDO_lookupBuffFromScan(tUnitAuraScan, tSingleVariant[3]);
-				end
-				if (tAuraHit == nil and tMaxVariant[3] ~= nil) then
-					tAuraHit = VUHDO_lookupBuffFromScan(tUnitAuraScan, tMaxVariant[3]);
-				end
-				if (tAuraHit ~= nil) then
-					tName = true;
-					tTexture, tCount, tStart, tRest = tAuraHit[1], tAuraHit[2], tAuraHit[3], tAuraHit[4];
-				else
-					tName, tTexture, tCount, tStart, tRest = nil, nil, 0, 0, 0;
+					if not tTexture then break; end -- Kein Buff in einer der Gruppen? => Raus, nachbuffen
 				end
 			end
 
-			if (tTexture ~= nil) then
+			if tTexture then
 				tStart = tStart or 0;
-
-				if (tRest == nil) then
-					tRest = 0;
-				elseif (not tRestIsRemaining) then
-					-- UnitBuff stores expirationTime. Totems already hold remaining.
-					tRest = tRest - tNow;
-				end
-				if (tRest < 0) then
-					tRest = 0;
-				end
+				tRest = tRest and tRest - tNow or 0;
 				tCount = tCount or 0
 
-				if (tCount > tMaxCount) then
-					tMaxCount = tCount;
-				end
+				if tCount > tMaxCount then tMaxCount = tCount; end
 
-				if (tRest > 0 and (tRest < sRebuffSecs or (tStart > 0 and tRest / tStart < sRebuffPerc))) then
-					tinsert(tLowGroup, tUnit);
-				else
-					tinsert(tOkayGroup, tUnit);
-				end
-
-				if (tLowestRest == nil or tRest < tLowestRest) then
-					tLowestRest = tRest;
-					if (tInRange) then
-						tLowestUnit = tUnit;
+				if (tRest < sRebuffSecs or tRest / tStart < sRebuffPerc) and tRest > 0 then
+					tLowGroup[#tLowGroup + 1] = tUnit;
+					if not tInRange and tIsAvailable then
+						tOorGroup[#tOorGroup + 1] = tUnit;
 					end
+				else
+					tOkayGroup[#tOkayGroup + 1] = tUnit;
+				end
+
+				if tLowestRest == nil or tRest < tLowestRest then
+					tLowestRest = tRest;
+					if tInRange then tLowestUnit = tUnit; end
 				end
 			end
 
-			if (tIsAvailable) then
-				if (tTexture == nil) then
-					tinsert(tMissGroup, tUnit);
-					VUHDO_setUnitMissBuff(tUnit, aCategSpec, someBuffVariants, tCategName);
-					if (tInRange) then
+			if tIsAvailable then
+				if not tTexture then
+					tMissGroup[#tMissGroup + 1] = tUnit;
+					if not tInRange and tIsAvailable then
+						tOorGroup[#tOorGroup + 1] = tUnit;
+					end
+					VUHDO_setUnitMissBuff(tUnit, aCategSpec, aBuffInfo, tCategName);
+					if tInRange then
 						tLowestUnit = tUnit;
 						tLowestRest = 0;
 					end
 				end
 
-				if (9 == tMaxVariant[2]) then -- VUHDO_BUFF_TARGET_HOSTILE
-					tGoodTarget = "playertarget";
-				elseif (3 == tMaxVariant[2] or tInRange) then -- VUHDO_BUFF_TARGET_UNIQUE
-					tGoodTarget = tUnit;
+				if 10 == aBuffInfo[2] then tGoodTarget = "player"; -- VUHDO_BUFF_TARGET_RAID
+				elseif 9 == aBuffInfo[2] then tGoodTarget = "target"; -- VUHDO_BUFF_TARGET_HOSTILE
+				elseif 3 == aBuffInfo[2] or tInRange then tGoodTarget = tUnit; -- VUHDO_BUFF_TARGET_UNIQUE
 				end
 			end
 
 		end
 	end
 
-	VUHDO_BUFF_NUM_LOW[tMaxVariant[1]] = #tMissGroup + #tLowGroup;
 	return tMissGroup, tLowGroup, tGoodTarget, tLowestRest, tLowestUnit, tOkayGroup, tOorGroup, tMaxCount;
 end
 
@@ -858,19 +557,20 @@ end
 
 --
 local tFilters;
-local tUnit;
-local tModelId;
+local tIsPetArray = { ["isPet"] = true };
 local function VUHDO_updateFilter(aCategName)
 	tFilters = VUHDO_BUFF_SETTINGS[aCategName]["filter"];
 
-	if (tFilters[VUHDO_ID_ALL]) then
+	if tFilters[VUHDO_ID_ALL] then
 		VUHDO_BUFF_RAID_FILTERED[aCategName] = VUHDO_BUFF_RAID;
 	else
 		VUHDO_BUFF_RAID_FILTERED[aCategName] = { };
 
 		for tModelId, _ in pairs(tFilters) do
 			for _, tUnit in pairs(VUHDO_GROUPS[tModelId]) do
-				VUHDO_tableUniqueAdd(VUHDO_BUFF_RAID_FILTERED[aCategName], tUnit);
+				if not (VUHDO_RAID[tUnit] or tIsPetArray)["isPet"] then
+					VUHDO_tableUniqueAdd(VUHDO_BUFF_RAID_FILTERED[aCategName], tUnit);
+				end
 			end
 		end
 	end
@@ -879,14 +579,9 @@ end
 
 
 --
-local tAllClassBuffs;
-local tCategSpec;
 function VUHDO_updateBuffFilters()
-	tAllClassBuffs = VUHDO_CLASS_BUFFS[VUHDO_PLAYER_CLASS];
-	if (tAllClassBuffs ~= nil) then
-		for tCategSpec, _ in pairs(tAllClassBuffs) do
-			VUHDO_updateFilter(strsub(tCategSpec, 3));
-		end
+	for tCategSpec, _ in pairs(VUHDO_getPlayerClassBuffs()) do
+		VUHDO_updateFilter(tCategSpec);
 	end
 end
 
@@ -895,9 +590,9 @@ end
 --
 function VUHDO_updateBuffRaidGroup()
 	twipe(VUHDO_BUFF_RAID);
-	for tUnit, _ in pairs(VUHDO_RAID) do
-		if ("focus" ~= tUnit and "target" ~= tUnit) then
-			tinsert(VUHDO_BUFF_RAID, tUnit);
+	for tUnit, tInfo in pairs(VUHDO_RAID) do
+		if "focus" ~= tUnit and "target" ~= tUnit and not tInfo["isPet"] then
+			VUHDO_BUFF_RAID[#VUHDO_BUFF_RAID + 1] = tUnit;
 		end
 	end
 
@@ -909,134 +604,133 @@ end
 --
 local tDestGroup;
 local tPlayerGroup;
-local tMaxTarget;
-local tCode;
-local tUnit;
-local tEnchTexture1, tWeaponTexture;
-local tEnchDuration1, tEnchDuration2;
-local tHasEnch1, tHasEnch2;
+local tTargetType;
+local tEnchantDuration;
+local tHasEnchant;
 local tCategName;
-local tEmpty = { };
-local function VUHDO_getMissingBuffsForCode(aTargetCode, someBuffVariants, aCategSpec)
-	tCode = strsub(aTargetCode, 1, 1);
+local tNameGroup = { };
+local tIsActive;
+local tRest, tName, tTotemNum, tTexture;
+local function VUHDO_getMissingBuffsForCode(aTargetCode, aBuffInfo, aCategSpec)
 
---	if ("G" == tCode) then
---		tDestGroup = VUHDO_GROUPS[tonumber(strsub(aTargetCode, 2))];
---	else
-	if ("C" == tCode) then
-		tDestGroup = VUHDO_BUFF_GROUPS[strsub(aTargetCode, 2)];
-	elseif ("N" == tCode) then
+	if "N" == strsub(aTargetCode, 1, 1) then
 		tNameGroup[1] = VUHDO_RAID_NAMES[strsub(aTargetCode, 2)];
 		tDestGroup = tNameGroup;
 	else
-		tMaxTarget = VUHDO_getBuffVariantMaxTarget(someBuffVariants)[2];
+		tTargetType = aBuffInfo[2];
 
-		if (VUHDO_BUFF_TARGET_RAID == tMaxTarget or VUHDO_BUFF_TARGET_SINGLE == tMaxTarget) then
-			tCategName = strsub(aCategSpec, 3);
-			if (VUHDO_BUFF_RAID_FILTERED[tCategName] ~= nil) then
+		if VUHDO_BUFF_TARGET_RAID == tTargetType or VUHDO_BUFF_TARGET_SINGLE == tTargetType then
+			tCategName = aCategSpec;
+			if VUHDO_BUFF_RAID_FILTERED[tCategName] then
 				tDestGroup = VUHDO_BUFF_RAID_FILTERED[tCategName];
 			else
 				tDestGroup = VUHDO_BUFF_RAID;
 			end
 
-		elseif (VUHDO_BUFF_TARGET_OWN_GROUP == tMaxTarget) then
-			tDestGroup = VUHDO_GROUPS[VUHDO_RAID["player"]["group"]];
+		elseif VUHDO_BUFF_TARGET_OWN_GROUP == tTargetType then
+			tDestGroup = VUHDO_GROUPS[(VUHDO_RAID["player"] or {})["group"] or 1];
 
-		elseif (VUHDO_BUFF_TARGET_ENCHANT == tMaxTarget) then
-			tHasEnch1, tEnchDuration1, _, _, _, _ = GetWeaponEnchantInfo();
-
-			if (tHasEnch1) then
-				return {}, {}, "player", tEnchDuration1 * 0.001, "player", { "player" }, { }, 0;
+		elseif VUHDO_BUFF_TARGET_STANCE == tTargetType then
+			for tCnt = 1, NUM_STANCE_SLOTS do
+				_, tName, tIsActive = GetShapeshiftFormInfo(tCnt);
+				if tIsActive and tName == aBuffInfo[1] then
+					return sEmpty, sEmpty, "player", 0, "player", VUHDO_PLAYER_GROUP, sEmpty, 0;
+				end
 			end
 
-			VUHDO_setUnitMissBuff("player", aCategSpec, someBuffVariants, strsub(aCategSpec, 3));
-			return { "player" }, {}, "player", 0, "player", { }, { }, 0;
-		elseif (VUHDO_BUFF_TARGET_ENCHANT_2 == tMaxTarget) then
-			_, _, _, tHasEnch2, tEnchDuration2, _ = GetWeaponEnchantInfo();
+			VUHDO_setUnitMissBuff("player", aCategSpec, aBuffInfo, aCategSpec);
+			return VUHDO_PLAYER_GROUP, sEmpty, "player", 0, "player", sEmpty, sEmpty, 0;
 
-			if (tHasEnch2) then
-				return {}, {}, "player", tEnchDuration2 * 0.001, "player", { "player" }, { }, 0;
+		elseif VUHDO_BUFF_TARGET_ENCHANT == tTargetType then
+			tHasEnchant, tEnchantDuration = GetWeaponEnchantInfo();
+			if tHasEnchant and (not sGermanOrEnglish or strfind(aBuffInfo[1], VUHDO_getWeaponEnchantName(16), 1, true)) then
+				return sEmpty, sEmpty, "player", tEnchantDuration * 0.001, "player", VUHDO_PLAYER_GROUP, sEmpty, 0;
 			end
 
-			VUHDO_setUnitMissBuff("player", aCategSpec, someBuffVariants, strsub(aCategSpec, 3));
-			return { "player" }, {}, "player", 0, "player", { }, { }, 0;
+			VUHDO_setUnitMissBuff("player", aCategSpec, aBuffInfo, aCategSpec);
+			return VUHDO_PLAYER_GROUP, sEmpty, "player", 0, "player", sEmpty, sEmpty, 0;
+
+		elseif VUHDO_BUFF_TARGET_ENCHANT_OFF == tTargetType then
+			_, _, _, tHasEnchant, tEnchantDuration = GetWeaponEnchantInfo();
+
+			if tHasEnchant and (not sGermanOrEnglish or strfind(aBuffInfo[1], VUHDO_getWeaponEnchantName(17), 1, true)) then
+				return sEmpty, sEmpty, "player", tEnchantDuration * 0.001, "player", VUHDO_PLAYER_GROUP, sEmpty, 0;
+			end
+
+			VUHDO_setUnitMissBuff("player", aCategSpec, aBuffInfo, aCategSpec);
+			return VUHDO_PLAYER_GROUP, sEmpty, "player", 0, "player", sEmpty, sEmpty, 0;
+
+		elseif VUHDO_BUFF_TARGET_TOTEM == tTargetType then
+			for tTotemNum = 1, 4 do
+				_, tName, tStart, tDuration, tTexture = GetTotemInfo(tTotemNum);
+				if tTexture == VUHDO_BUFFS[aBuffInfo[1]]["icon"] then
+					if tName ~= aBuffInfo[1] then
+						sCooldownAliases[aBuffInfo[1]] = tName;
+					end
+					tRest = tDuration - (GetTime() - tStart);
+					if tRest < 0 then tRest = 0; end
+
+					return sEmpty, sEmpty, "player", tRest, "player", VUHDO_PLAYER_GROUP, sEmpty, 0;
+				end
+			end
+
+			VUHDO_setUnitMissBuff("player", aCategSpec, aBuffInfo, aCategSpec);
+			return VUHDO_PLAYER_GROUP, sEmpty, "player", 0, "player", sEmpty, sEmpty, 0;
 		else
-			-- If self, totem or aura we only care if buff isn't on player
+			-- If self we only care if buff isn't on player
 			tDestGroup = VUHDO_PLAYER_GROUP;
 		end
 	end
 
-	return VUHDO_getMissingBuffs(someBuffVariants, tDestGroup or tEmpty, aCategSpec);
+	return VUHDO_getMissingBuffs(aBuffInfo, tDestGroup or sEmpty, aCategSpec);
 end
 
 
 
 --
-local tColor;
 local function VUHDO_setBuffSwatchColor(aSwatch, aColorInfo, aColorType)
-	if (VUHDO_LAST_COLORS[aSwatch:GetName()] == aColorType) then
-		return;
-	end
+	if VUHDO_LAST_COLORS[aSwatch:GetName()] == aColorType then return; end
 
-	tColor = VUHDO_getDiffColor(VUHDO_copyColor(sConfig["SWATCH_BG_COLOR"]), aColorInfo);
+	local tColor = VUHDO_getDiffColor(VUHDO_copyColor(sConfig["SWATCH_BG_COLOR"]), aColorInfo);
+	aSwatch:SetBackdropColor(VUHDO_backColor(tColor));
+	local tName = aSwatch:GetName();
 
-	aSwatch:SetBackdropColor(tColor["R"], tColor["G"], tColor["B"], tColor["O"]);
-
-	if (tColor["useText"]) then
-		VUHDO_GLOBAL[aSwatch:GetName() .. "MessageLabelLabel"]:SetTextColor(tColor["TR"], tColor["TG"], tColor["TB"], tColor["TO"]);
-		VUHDO_GLOBAL[aSwatch:GetName() .. "TimerLabelLabel"]:SetTextColor(tColor["TR"], tColor["TG"], tColor["TB"], tColor["TO"]);
-		VUHDO_GLOBAL[aSwatch:GetName() .. "CounterLabelLabel"]:SetTextColor(tColor["TR"], tColor["TG"], tColor["TB"], tColor["TO"]);
+	if tColor["useText"] then
+		_G[tName .. "MessageLabelLabel"]:SetTextColor(VUHDO_textColor(tColor));
+		_G[tName .. "TimerLabelLabel"]:SetTextColor(VUHDO_textColor(tColor));
+		_G[tName .. "CounterLabelLabel"]:SetTextColor(VUHDO_textColor(tColor));
 		tColor = VUHDO_brightenTextColor(VUHDO_copyColor(aColorInfo), 0.2);
-		VUHDO_GLOBAL[aSwatch:GetName() .. "GroupLabelLabel"]:SetTextColor(tColor["TR"], tColor["TG"], tColor["TB"], tColor["TO"]);
+		_G[tName .. "GroupLabelLabel"]:SetTextColor(VUHDO_textColor(tColor));
 	end
 
-	VUHDO_LAST_COLORS[aSwatch:GetName()] = aColorType;
+	VUHDO_LAST_COLORS[tName] = aColorType;
 end
 
 
 
 --
 local function VUHDO_setBuffSwatchInfo(aSwatchName, anInfoText)
-	VUHDO_GLOBAL[aSwatchName .. "MessageLabelLabel"]:SetText(anInfoText);
+	_G[aSwatchName .. "MessageLabelLabel"]:SetText(anInfoText);
 end
 
 
 
 --
 local function VUHDO_setBuffSwatchCount(aSwatchName, aText)
-	VUHDO_GLOBAL[aSwatchName .. "CounterLabelLabel"]:SetText(aText);
+	_G[aSwatchName .. "CounterLabelLabel"]:SetText(aText);
 end
 
 
 
 --
-local tMinutes;
-local tSecs;
-local tSecsStr;
 local tCountStr;
 local function VUHDO_setBuffSwatchTimer(aSwatchName, aSecsNum, aCount)
-
-	if ((aSecsNum or -1) >= 0) then
-		tMinutes = floor(aSecsNum / 60);
-		tSecs = floor(aSecsNum) - tMinutes * 60;
-
-		if (tSecs == 0) then
-			tSecsStr = "00";
-		elseif (tSecs < 10) then
-			tSecsStr = "0" .. tSecs;
-		else
-			tSecsStr = tSecs;
-		end
-
-		if ((aCount or 0) > 0 and not VUHDO_BUFF_SETTINGS["CONFIG"]["HIDE_CHARGES"]) then
-			tCountStr = "|cffffffff" .. aCount .. "x |r";
-		else
-			tCountStr = "";
-		end
-
-		VUHDO_GLOBAL[aSwatchName .. "TimerLabelLabel"]:SetText(tCountStr .. tMinutes .. ":" .. tSecsStr);
+	if (aSecsNum or -1) >= 0 then
+		tCountStr = ((aCount or 0) > 0 and not VUHDO_BUFF_SETTINGS["CONFIG"]["HIDE_CHARGES"])
+			and format("|cffffffff%dx |r", aCount) or "";
+		_G[aSwatchName .. "TimerLabelLabel"]:SetText(format("%s%d:%02d", tCountStr, aSecsNum / 60, aSecsNum % 60));
 	else
-		VUHDO_GLOBAL[aSwatchName .. "TimerLabelLabel"]:SetText("");
+		_G[aSwatchName .. "TimerLabelLabel"]:SetText("");
 	end
 end
 
@@ -1045,14 +739,14 @@ end
 --
 local tStart, tDuration;
 local function VUHDO_getSpellCooldown(aSpellName)
-	tStart, tDuration, _ = GetSpellCooldown(VUHDO_BUFFS[aSpellName]["id"], VUHDO_BUFFS[aSpellName]["booktype"]);
-	if (tDuration == 0) then
-		return 0, 0;
+	if sCooldownAliases[aSpellName] then
+		tStart, tDuration = GetSpellCooldown(sCooldownAliases[aSpellName], BOOKTYPE_SPELL);
 	else
-	  tStart = tStart or 0;
-	  tDuration = tDuration or 0;
-		return tStart + tDuration - GetTime(), tDuration;
+		tStart, tDuration = GetSpellCooldown(VUHDO_BUFFS[aSpellName]["id"]);
 	end
+
+	if (tDuration or 0) == 0 then return 0, 0;
+	else return (tStart or 0) + tDuration - GetTime(), tDuration; end
 end
 
 
@@ -1070,169 +764,131 @@ local tRefSpell;
 local tSwatchName;
 local tMaxCount;
 local tCategSpec;
-local tRefVariant;
-local tMaxVariant;
-local tSingleVariant;
-local tVariants;
+local tVariant;
 local tTargetCode;
 function VUHDO_updateBuffSwatch(aSwatch)
 	tSwatchName = aSwatch:GetName();
-	tVariants = aSwatch:GetAttribute("buff");
+	tVariant = aSwatch:GetAttribute("buff");
 	tTargetCode = aSwatch:GetAttribute("target");
 	tCategSpec = aSwatch:GetAttribute("buffName");
 
-	if (tTargetCode == nil or tVariants == nil) then
-		return;
-	end
-	tLowestUnit = nil;
-	tGoodTarget = nil;
+	if not tTargetCode or not tVariant then return; end
+	tLowestUnit, tGoodTarget = nil, nil;
 
-	if (VUHDO_isBuffGroupEmpty(tTargetCode)) then
-		VUHDO_setBuffSwatchColor(aSwatch, sConfig["SWATCH_EMPTY_GROUP"], VUHDO_BS_COLOR_EMPTY);
-		VUHDO_setBuffSwatchInfo(tSwatchName, "N/A");
-		VUHDO_setBuffSwatchCount(tSwatchName, "0");
-		VUHDO_setBuffSwatchTimer(tSwatchName, 0, nil);
+	tRefSpell = tVariant[1];
+
+	if not VUHDO_BUFFS[tRefSpell] or not VUHDO_BUFFS[tRefSpell]["id"] then return; end
+
+	tCooldown, tTotalCd = VUHDO_getSpellCooldown(tRefSpell);
+
+	if tCooldown > 1.5 then
+		VUHDO_setBuffSwatchColor(aSwatch, sConfig["SWATCH_COLOR_BUFF_COOLDOWN"], VUHDO_BS_COLOR_CD);
+		VUHDO_setBuffSwatchInfo(tSwatchName, VUHDO_I18N_BW_CD);
+		VUHDO_setBuffSwatchCount(tSwatchName, "");
+		VUHDO_setBuffSwatchTimer(tSwatchName, tCooldown, nil);
+		if tTotalCd > 59 then VUHDO_BUFFS[tRefSpell]["wasOnCd"] = true; end
 	else
-
-		tMaxVariant = VUHDO_getBuffVariantMaxTarget(tVariants);
-		tSingleVariant = VUHDO_getBuffVariantSingleTarget(tVariants);
-
-		if (VUHDO_BUFFS[tMaxVariant[1]]["present"]) then
-			tRefVariant = tMaxVariant;
-		else
-			tRefVariant = tSingleVariant;
+		if VUHDO_BUFFS[tRefSpell]["wasOnCd"] and VUHDO_BUFF_SETTINGS["CONFIG"]["HIGHLIGHT_COOLDOWN"] then
+			VUHDO_UIFrameFlash(aSwatch, 0.3, 0.3, 5, true, 0, 0.3);
+			VUHDO_BUFFS[tRefSpell]["wasOnCd"] = false;
 		end
 
-		tRefSpell = tRefVariant[1];
+		tMissGroup, tLowGroup, tGoodTarget, tLowestRest, tLowestUnit, tOkayGroup, tOorGroup, tMaxCount
+			= VUHDO_getMissingBuffsForCode(tTargetCode, tVariant, tCategSpec);
 
-		if (VUHDO_BUFFS[tRefSpell] == nil or VUHDO_BUFFS[tRefSpell]["id"] == nil) then
-			return;
-		end
+		if #tMissGroup > 0 then
+			VUHDO_setBuffSwatchColor(aSwatch, sConfig["SWATCH_COLOR_BUFF_OUT"], VUHDO_BS_COLOR_MISSING);
 
-		tCooldown, tTotalCd = VUHDO_getSpellCooldown(tRefSpell);
-
-		if (tCooldown > 1.5) then
-			VUHDO_setBuffSwatchColor(aSwatch, sConfig["SWATCH_COLOR_BUFF_COOLDOWN"], VUHDO_BS_COLOR_CD);
-			VUHDO_setBuffSwatchInfo(tSwatchName, VUHDO_I18N_BW_CD);
-			VUHDO_setBuffSwatchCount(tSwatchName, "");
-			VUHDO_setBuffSwatchTimer(tSwatchName, tCooldown, nil);
-			if (tTotalCd > 59) then
-				VUHDO_BUFFS[tRefSpell]["wasOnCd"] = true;
-			end
-		else
-			if (VUHDO_BUFFS[tRefSpell]["wasOnCd"]	and VUHDO_BUFF_SETTINGS["CONFIG"]["HIGHLIGHT_COOLDOWN"]) then
-				UIFrameFlash(aSwatch, 0.3, 0.3, 5, true, 0, 0.3);
-				VUHDO_BUFFS[tRefSpell]["wasOnCd"] = false;
-			end
-
-			tMissGroup, tLowGroup, tGoodTarget, tLowestRest, tLowestUnit, tOkayGroup, tOorGroup, tMaxCount
-				= VUHDO_getMissingBuffsForCode(tTargetCode, tVariants, tCategSpec);
-
-			if (#tMissGroup > 0) then
-				VUHDO_setBuffSwatchColor(aSwatch, sConfig["SWATCH_COLOR_BUFF_OUT"], VUHDO_BS_COLOR_MISSING);
-
-				if (tGoodTarget == nil or #tOorGroup > 0) then
-					VUHDO_setBuffSwatchInfo(tSwatchName, VUHDO_I18N_BW_RNG_YELLOW);
-					VUHDO_setBuffSwatchCount(tSwatchName, "" .. #tOorGroup);
-					VUHDO_setBuffSwatchTimer(tSwatchName, 0, tMaxCount);
-				else
-					VUHDO_setBuffSwatchInfo(tSwatchName, VUHDO_I18N_BW_GO);
-					VUHDO_setBuffSwatchCount(tSwatchName, "" .. (#tMissGroup + #tLowGroup));
-					VUHDO_setBuffSwatchTimer(tSwatchName, 0, nil);
-				end
-
-			elseif (#tLowGroup > 0) then
-				VUHDO_setBuffSwatchColor(aSwatch, sConfig["SWATCH_COLOR_BUFF_LOW"], VUHDO_BS_COLOR_LOW);
-
-				if (tGoodTarget == nil) then
-					VUHDO_setBuffSwatchInfo(tSwatchName, VUHDO_I18N_BW_RNG_RED);
-				else
-					VUHDO_setBuffSwatchInfo(tSwatchName, VUHDO_I18N_BW_LOW);
-				end
-
-				VUHDO_setBuffSwatchCount(tSwatchName, "" .. #tLowGroup);
-				VUHDO_setBuffSwatchTimer(tSwatchName, tLowestRest, tMaxCount);
+			if not tGoodTarget or #tMissGroup + #tLowGroup - #tOorGroup == 0 then
+				VUHDO_setBuffSwatchInfo(tSwatchName, VUHDO_I18N_BW_RNG_YELLOW);
+				VUHDO_setBuffSwatchCount(tSwatchName, "" .. #tOorGroup);
+				VUHDO_setBuffSwatchTimer(tSwatchName, 0, nil, tMaxCount);
 			else
-				VUHDO_setBuffSwatchColor(aSwatch, sConfig["SWATCH_COLOR_BUFF_OKAY"], VUHDO_BS_COLOR_OKAY);
-
-				if (#tOkayGroup == 0) then
-					VUHDO_setBuffSwatchInfo(tSwatchName, VUHDO_I18N_BW_N_A);
-				elseif (tGoodTarget == nil) then
-					VUHDO_setBuffSwatchInfo(tSwatchName, VUHDO_I18N_BW_RNG_RED);
+				VUHDO_setBuffSwatchInfo(tSwatchName, VUHDO_I18N_BW_GO);
+				if #tOorGroup > 0 then
+					VUHDO_setBuffSwatchCount(tSwatchName, format("%d/%d", #tMissGroup + #tLowGroup - #tOorGroup, #tMissGroup + #tLowGroup));
 				else
-					VUHDO_setBuffSwatchInfo(tSwatchName, VUHDO_I18N_BW_OK);
+					VUHDO_setBuffSwatchCount(tSwatchName, format("%d", #tMissGroup + #tLowGroup));
 				end
+				VUHDO_setBuffSwatchTimer(tSwatchName, 0, nil);
+			end
 
-				VUHDO_setBuffSwatchCount(tSwatchName, #tOkayGroup);
-				if (tLowestRest == 0) then
-					VUHDO_setBuffSwatchTimer(tSwatchName, nil);
-				else
-					VUHDO_setBuffSwatchTimer(tSwatchName, tLowestRest, tMaxCount);
-				end
+		elseif #tLowGroup > 0 then
+			VUHDO_setBuffSwatchColor(aSwatch, sConfig["SWATCH_COLOR_BUFF_LOW"], VUHDO_BS_COLOR_LOW);
+			VUHDO_setBuffSwatchInfo(tSwatchName, tGoodTarget and VUHDO_I18N_BW_LOW or VUHDO_I18N_BW_RNG_RED);
+
+			if #tOorGroup > 0 then
+				VUHDO_setBuffSwatchCount(tSwatchName, format("%d/%d", #tLowGroup - #tOorGroup, #tLowGroup));
+			else
+				VUHDO_setBuffSwatchCount(tSwatchName, format("%d", #tLowGroup));
+			end
+			VUHDO_setBuffSwatchTimer(tSwatchName, tLowestRest, tMaxCount);
+		else
+			VUHDO_setBuffSwatchColor(aSwatch, sConfig["SWATCH_COLOR_BUFF_OKAY"], VUHDO_BS_COLOR_OKAY);
+
+			if #tOkayGroup == 0 then
+				VUHDO_setBuffSwatchInfo(tSwatchName, VUHDO_I18N_BW_N_A);
+			elseif not tGoodTarget then
+				VUHDO_setBuffSwatchInfo(tSwatchName, VUHDO_I18N_BW_RNG_RED);
+			else
+				VUHDO_setBuffSwatchInfo(tSwatchName, VUHDO_I18N_BW_OK);
+			end
+
+			VUHDO_setBuffSwatchCount(tSwatchName, #tOkayGroup);
+			if tLowestRest == 0 then
+				VUHDO_setBuffSwatchTimer(tSwatchName, nil);
+			else
+				VUHDO_setBuffSwatchTimer(tSwatchName, tLowestRest, tMaxCount);
 			end
 		end
 	end
 
-	if (not InCombatLockdown()) then
+	if not InCombatLockdown() then
 		aSwatch:SetAttribute("lowtarget", tLowestUnit);
 		aSwatch:SetAttribute("goodtarget", tGoodTarget);
 	end
 
-	if (tLowGroup == nil) then
-		tLowGroup = { };
-	end
-
-	if (tMissGroup == nil) then
-		tMissGroup = { };
-	end
-
-	VUHDO_NUM_LOWS[tSwatchName] = #tLowGroup + #tMissGroup;
+	VUHDO_NUM_LOWS[tSwatchName] = #(tLowGroup or sEmpty) + #(tMissGroup or sEmpty);
 end
 
 
 
 --
 local tAllSwatches;
-local tUpdSwatch;
-local tUnit, tInfo;
-local VUHDO_OLD_MISS_BUFFS = { };
+local tOldMissBuffs = { };
 function VUHDO_updateBuffPanel()
-	if (VUHDO_isConfigDemoUsers()) then
-		return;
-	end
+	if VUHDO_isConfigDemoUsers() then return; end
 
-	twipe(VUHDO_OLD_MISS_BUFFS);
 	for tUnit, tInfo in pairs(VUHDO_RAID) do
-		VUHDO_OLD_MISS_BUFFS[tUnit] = tInfo["missbuff"];
+		tOldMissBuffs[tUnit] = tInfo["missbuff"];
 		tInfo["missbuff"] = nil;
 	end
 
 	tAllSwatches = VUHDO_getAllBuffSwatches();
 	for _, tUpdSwatch in pairs(tAllSwatches) do
-		if (tUpdSwatch:IsShown()) then
-			VUHDO_updateBuffSwatch(tUpdSwatch);
-		end
+		if tUpdSwatch:IsShown() then VUHDO_updateBuffSwatch(tUpdSwatch); end
 	end
 
 	for tUnit, tInfo in pairs(VUHDO_RAID) do
-		if (VUHDO_OLD_MISS_BUFFS[tUnit] ~= tInfo["missbuff"]) then
-			tInfo["debuff"], tInfo["debuffName"] = VUHDO_determineDebuff(tUnit, tInfo["class"]);
+		if tOldMissBuffs[tUnit] ~= tInfo["missbuff"] then
+			tInfo["debuff"], tInfo["debuffName"] = VUHDO_determineDebuff(tUnit);
 			VUHDO_updateHealthBarsFor(tUnit, VUHDO_UPDATE_DEBUFF);
 		end
 	end
+
+	twipe(tOldMissBuffs);
 end
 
 
 
 --
 function VUHDO_execSmartBuffPre(self)
-	if (InCombatLockdown()) then
+	if InCombatLockdown() then
 		UIErrorsFrame:AddMessage(VUHDO_I18N_SMARTBUFF_ERR_1, 1, 0.1, 0.1, 1);
 		return false;
 	end
 
-	local tCheckSwatch;
-	local tAllSwatches = VUHDO_getAllBuffSwatches();
+	local tAllSwatches = VUHDO_getAllBuffSwatchesOrdered();
 	local tVariants = nil;
 	local tTargetCode = nil;
 	local tRefSpell = nil;
@@ -1240,64 +896,53 @@ function VUHDO_execSmartBuffPre(self)
 	local tMaxLowSpell = nil;
 	local tMaxLowTarget = nil;
 	local tCategSpec;
-	local tMissGroup, tLowGroup, tGoodTarget,
-				tLowestRest, tLowestUnit, tOkayGroup,
-				tOorGroup, tMaxCount;
+	local tMissGroup, tLowGroup, tGoodTarget, tLowestUnit, tOorGroup;
 	local tNumLow, tCooldown, tTotalCd;
 	local tCooldown, tTotalCd;
 
-	for _, tCheckSwatch in pairs(tAllSwatches) do
-		if (tCheckSwatch:IsShown()) then
+	for _, tCheckSwatch in ipairs(tAllSwatches) do
+		if tCheckSwatch:IsShown() then
 			tVariants = tCheckSwatch:GetAttribute("buff");
 			tTargetCode = tCheckSwatch:GetAttribute("target");
 			tCategSpec = tCheckSwatch:GetAttribute("buffname");
-			tRefSpell = tVariants[1][1];
+			tRefSpell = tVariants[1];
 
-			tMissGroup, tLowGroup, tGoodTarget,
-				tLowestRest, tLowestUnit, tOkayGroup,
-				tOorGroup, tMaxCount
+			tMissGroup, tLowGroup, tGoodTarget,	_, tLowestUnit, _,	tOorGroup, _
 					= VUHDO_getMissingBuffsForCode(tTargetCode, tVariants, tCategSpec);
 
 			tNumLow = #tMissGroup + #tLowGroup;
-			if (VUHDO_BUFFS[tRefSpell] == nil or VUHDO_BUFFS[tRefSpell]["id"] == nil) then
+			if not VUHDO_BUFFS[tRefSpell] or not VUHDO_BUFFS[tRefSpell]["id"] then
 				tCooldown, tTotalCd = 0, 0;
 			else
 				tCooldown, tTotalCd = VUHDO_getSpellCooldown(tRefSpell);
 			end
 
-			if (tNumLow > tMaxLow and tCooldown <= 1.5 and VUHDO_BUFF_TARGET_HOSTILE ~= tVariants[1][2]) then
+			if tNumLow > tMaxLow and tCooldown <= 1.5 and VUHDO_BUFF_TARGET_HOSTILE ~= tVariants[2] then
 				if (tGoodTarget == nil) then
 					UIErrorsFrame:AddMessage(VUHDO_I18N_SMARTBUFF_ERR_2 .. tRefSpell, 1, 0.1, 0.1, 1);
-				elseif (#tOorGroup > 0) then
+				elseif #tOorGroup > 0 then
 					UIErrorsFrame:AddMessage("VuhDo: " .. #tOorGroup .. VUHDO_I18N_SMARTBUFF_ERR_3 .. tRefSpell, 1, 0.1, 0.1, 1);
 				else
 					tMaxLow = tNumLow;
-					if (VUHDO_isUseSingleBuff(tCheckSwatch)) then
-						tMaxLowSpell = VUHDO_getBuffVariantSingleTarget(tVariants)[1];
-						tMaxLowTarget = tLowestUnit;
-					else
-						tMaxLowSpell = VUHDO_getBuffVariantMaxTarget(tVariants)[1];
-						tMaxLowTarget = tGoodTarget;
-					end
+					tMaxLowTarget = VUHDO_isUseSingleBuff(tCheckSwatch)	and tLowestUnit or tGoodTarget;
+					tMaxLowSpell = tVariants[1];
 				end
 			end
 		end
 	end
 
-	if (tMaxLowSpell == nil) then
+	if not tMaxLowSpell then
 		UIErrorsFrame:AddMessage(VUHDO_I18N_SMARTBUFF_ERR_4, 1, 1, 0.1, 1);
 		return;
 	end
 
-	if (VUHDO_BUFFS[tMaxLowSpell] == nil or VUHDO_BUFFS[tMaxLowSpell]["id"] == nil) then
+	if not VUHDO_BUFFS[tMaxLowSpell] or not VUHDO_BUFFS[tMaxLowSpell]["id"] then
 		tCooldown, tTotalCd = 0, 0;
 	else
 		tCooldown, tTotalCd = VUHDO_getSpellCooldown(tMaxLowSpell);
 	end
 
-	if (tCooldown > 0) then
-		return;
-	end
+	if tCooldown > 0 then return; end
 
 	local tName = VUHDO_RAID_NAMES[tMaxLowTarget] or VUHDO_RAID[tMaxLowTarget]["name"];
 

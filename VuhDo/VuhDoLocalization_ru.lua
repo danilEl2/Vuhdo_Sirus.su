@@ -3,16 +3,17 @@
 end
 -- Class Names
 -- @EXACT = false
-VUHDO_I18N_WARRIORS="Воин"
-VUHDO_I18N_ROGUES = "Разбойник";
-VUHDO_I18N_HUNTERS = "Охотник";
-VUHDO_I18N_PALADINS = "Паладин";
-VUHDO_I18N_MAGES = "Маг";
-VUHDO_I18N_WARLOCKS = "Чернокнижник";
-VUHDO_I18N_SHAMANS = "Шаман";
-VUHDO_I18N_DRUIDS = "Друид";
-VUHDO_I18N_PRIESTS = "Жрец";
-VUHDO_I18N_DEATH_KNIGHT = "Рыцарь Смерти";
+VUHDO_I18N_WARRIORS="Воины"
+VUHDO_I18N_ROGUES = "Разбойники";
+VUHDO_I18N_HUNTERS = "Охотники";
+VUHDO_I18N_PALADINS = "Паладины";
+VUHDO_I18N_MAGES = "Маги";
+VUHDO_I18N_WARLOCKS = "Чернокнижники";
+VUHDO_I18N_SHAMANS = "Шаманы";
+VUHDO_I18N_DRUIDS = "Друиды";
+VUHDO_I18N_PRIESTS = "Жрецы";
+VUHDO_I18N_DEATH_KNIGHT = "Рыцари Смерти";
+VUHDO_I18N_MONKS = "Monks";
 
 
 -- Group Model Names
@@ -24,8 +25,8 @@ VUHDO_I18N_OWN_GROUP = "Ваша\nгруппа";
 -- Special Model Names
 -- @EXACT = false
 VUHDO_I18N_PETS = "Питомцы";
-VUHDO_I18N_MAINTANKS = "Глав. танки";
-VUHDO_I18N_PRIVATE_TANKS = "Лич. танки";
+VUHDO_I18N_MAINTANKS = "Главные\nтанки";
+VUHDO_I18N_PRIVATE_TANKS = "Личные\nтанки";
 
 
 
@@ -52,14 +53,14 @@ VUHDO_I18N_TT_LEVEL = "Уровень ";
 -- VuhDoPanel.lua
 -- @EXACT = false
 VUHDO_I18N_CHOOSE = "Выбрать";
-VUHDO_I18N_DRAG = "Тащить";
+VUHDO_I18N_DRAG = "Перетащи";
 VUHDO_I18N_REMOVE = "Удалить";
-VUHDO_I18N_ME = "Я";
+VUHDO_I18N_ME = "меня!";
 VUHDO_I18N_TYPE = "Тип";
 VUHDO_I18N_VALUE = "Значение";
 VUHDO_I18N_SPECIAL = "Особый";
 VUHDO_I18N_BUFF_ALL = "Все";
-VUHDO_I18N_SHOW_BUFF_WATCH = "Панель баффов";
+VUHDO_I18N_SHOW_BUFF_WATCH = "Отслеживание баффов.";
 
 -- @EXACT = true
 --
@@ -68,38 +69,27 @@ VUHDO_I18N_RANK = "Уровень";
 
 -- Chat messages
 -- @EXACT = false
-VUHDO_I18N_COMMAND_LIST = "\n|cffffe566 - [ Команды VuhDo ] -|r\n";
-VUHDO_I18N_COMMAND_LIST = VUHDO_I18N_COMMAND_LIST .. "§|cffffe566opt|r[ions] - настройки VuhDo\n";
-VUHDO_I18N_COMMAND_LIST = VUHDO_I18N_COMMAND_LIST .. "§|cffffe566res|r[et] - сбросить позицию панелей\n";
-VUHDO_I18N_COMMAND_LIST = VUHDO_I18N_COMMAND_LIST .. "§|cffffe566lock|r - вкл/выкл закрепление панелей\n";
-VUHDO_I18N_COMMAND_LIST = VUHDO_I18N_COMMAND_LIST .. "§|cffffe566mm, map, minimap|r - вкл/выкл иконку у миникарты\n";
-VUHDO_I18N_COMMAND_LIST = VUHDO_I18N_COMMAND_LIST .. "§|cffffe566show, hide, toggle|r - включить/выключить панели\n";
-VUHDO_I18N_COMMAND_LIST = VUHDO_I18N_COMMAND_LIST .. "§|cffffe566load|r - [Skin],[Arrangement],[Key Layout]\n";
-VUHDO_I18N_COMMAND_LIST = VUHDO_I18N_COMMAND_LIST .. "§[broad]|cffffe566cast, mt|r[s] - передать список основных танков\n";
-VUHDO_I18N_COMMAND_LIST = VUHDO_I18N_COMMAND_LIST .. "§|cffffe566role|r - сбросить роли игроков\n";
-VUHDO_I18N_COMMAND_LIST = VUHDO_I18N_COMMAND_LIST .. "§|cffffe566aegis x|r - Установить чувствительность обнаружения\n";
-VUHDO_I18N_COMMAND_LIST = VUHDO_I18N_COMMAND_LIST .. "§|cffffe566log|r - запись лога (on/off/clear/print/status)\n";
-VUHDO_I18N_COMMAND_LIST = VUHDO_I18N_COMMAND_LIST .. "§|cffffe566help,?|r - список данных команд";
+VUHDO_I18N_COMMAND_LIST = "\n|cffffe566 - [ Команды VuhDo ] -|r";
+VUHDO_I18N_COMMAND_LIST = VUHDO_I18N_COMMAND_LIST .. "§|cffffe566opt|r[ions] - настройки VuhDo";
+VUHDO_I18N_COMMAND_LIST = VUHDO_I18N_COMMAND_LIST .. "§|cffffe566res|r[et] - сбросить позицию панелей";
+VUHDO_I18N_COMMAND_LIST = VUHDO_I18N_COMMAND_LIST .. "§|cffffe566lock|r - вкл./выкл. закрепление панелей";
+VUHDO_I18N_COMMAND_LIST = VUHDO_I18N_COMMAND_LIST .. "§|cffffe566mm, map, minimap|r - вкл./выкл. иконку у миникарты";
+VUHDO_I18N_COMMAND_LIST = VUHDO_I18N_COMMAND_LIST .. "§|cffffe566show, hide, toggle|r - включить/выключить панели";
+VUHDO_I18N_COMMAND_LIST = VUHDO_I18N_COMMAND_LIST .. "§|cffffe566load|r - [Skin],[Arrangement],[Key Layout]";
+VUHDO_I18N_COMMAND_LIST = VUHDO_I18N_COMMAND_LIST .. "§[broad]|cffffe566cast, mt|r[s] - передать список главных танков рейду";
+VUHDO_I18N_COMMAND_LIST = VUHDO_I18N_COMMAND_LIST .. "§|cffffe566role|r - сбросить роли игроков";
+VUHDO_I18N_COMMAND_LIST = VUHDO_I18N_COMMAND_LIST .. "§|cffffe566help,?|r - список данных команд\n";
 
-VUHDO_I18N_BAD_COMMAND = "Неверно! Введите '/vuhdo help' или '/vd ?' для получения списка команд.";
-VUHDO_I18N_DEBUG_LOG_ON = "Запись лога включена (до 400 строк в SavedVariables VUHDO_DEBUG_LOG, на диск при /reload или выходе). /vd log print — показать, clear — очистить, /vd log — выключить.";
-VUHDO_I18N_DEBUG_LOG_OFF = "Запись лога выключена. Уже записанные строки сохранены.";
-VUHDO_I18N_DEBUG_LOG_CLEARED = "Лог очищен.";
-VUHDO_I18N_DEBUG_LOG_EMPTY = "Лог пуст.";
-VUHDO_I18N_DEBUG_LOG_STATUS = "Запись лога: %s, строк: %d.";
-VUHDO_I18N_DEBUG_LOG_STATE_ON = "включена";
-VUHDO_I18N_DEBUG_LOG_STATE_OFF = "выключена";
-VUHDO_I18N_DEBUG_LOG_USAGE = "Использование: /vd log [on|off|clear|print|status]";
-VUHDO_I18N_DEBUG_LOG_HEADER = "Последние строки лога (%d):";
-VUHDO_I18N_CHAT_SHOWN = "|cffffe566показать|r.";
-VUHDO_I18N_CHAT_HIDDEN = "|cffffe566скрыть|r.";
+VUHDO_I18N_BAD_COMMAND = "Некорректный аргумент! Введите '/vuhdo help' или '/vd ?' для получения списка команд.";
+VUHDO_I18N_CHAT_SHOWN = "|cffffe566shown|r.";
+VUHDO_I18N_CHAT_HIDDEN = "|cffffe566hidden|r.";
 VUHDO_I18N_MM_ICON = "Иконка у миникарты: ";
 VUHDO_I18N_MTS_BROADCASTED = "Основные танки переданы в рейд";
-VUHDO_I18N_PANELS_SHOWN = "Панель исцеления: |cffffe566показать|r.";
-VUHDO_I18N_PANELS_HIDDEN = "Панель исцеления: |cffffe566скрыть|r.";
+VUHDO_I18N_PANELS_SHOWN = "Панель исцеления: |cffffe566shown|r.";
+VUHDO_I18N_PANELS_HIDDEN = "Панель исцеления: |cffffe566hidden|r.";
 VUHDO_I18N_LOCK_PANELS_PRE = "Позиция панели: ";
-VUHDO_I18N_LOCK_PANELS_LOCKED = "|cffffe566заблокировать|r.";
-VUHDO_I18N_LOCK_PANELS_UNLOCKED = "|cffffe566разблокировать|r.";
+VUHDO_I18N_LOCK_PANELS_LOCKED = "|cffffe566locked|r.";
+VUHDO_I18N_LOCK_PANELS_UNLOCKED = "|cffffe566unlocked|r.";
 VUHDO_I18N_PANELS_RESET = "Позиция панели сброшена.";
 
 
@@ -115,77 +105,65 @@ VUHDO_I18N_SET_BUFF = "Назначьте баф";
 VUHDO_I18N_VUHDO_OPTIONS = "Настройки VuhDo";
 VUHDO_I18N_PANEL_SETUP = "Настройки";
 VUHDO_I18N_MM_TOOLTIP = "ЛКМ: Настройки панели\nПКМ: Меню";
-VUHDO_I18N_TOGGLES = "Переключатели";
-VUHDO_I18N_LOCK_PANELS = "Зафиксировать";
+VUHDO_I18N_TOGGLES = "Переключает";
+VUHDO_I18N_LOCK_PANELS = "Закрепить\nпанель";
 VUHDO_I18N_SHOW_PANELS = "Показать панели";
 VUHDO_I18N_MM_BUTTON = "Кнопка у мини-карты";
 VUHDO_I18N_CLOSE = "Закрыть";
-VUHDO_I18N_BROADCAST_MTS = "Объявить танков";
+VUHDO_I18N_BROADCAST_MTS = "Передать Главных Танков";
 
 
 -- Buff categories
 -- @EXACT = false
 -- Priest
-VUHDO_I18N_BUFFC_FORTITUDE = "01Стойкость";
-VUHDO_I18N_BUFFC_SPIRIT = "02Дух";
-VUHDO_I18N_BUFFC_SHADOW_PROTECTION = "03Защита от темной магии";
-
 -- Shaman
-VUHDO_I18N_BUFFC_FIRE_TOTEM = "01Тотем огня";
-VUHDO_I18N_BUFFC_AIR_TOTEM = "02Тотем воздуха";
-VUHDO_I18N_BUFFC_EARTH_TOTEM = "03Тотем земли";
-VUHDO_I18N_BUFFC_WATER_TOTEM = "04Тотем воды";
-VUHDO_I18N_BUFFC_WEAPON_ENCHANT = "08Зачарование оружия";
-VUHDO_I18N_BUFFC_WEAPON_ENCHANT_2 = "13Зачарование оружия 2";
-VUHDO_I18N_BUFFC_SHIELDS = "09Щиты";
-
+VUHDO_I18N_BUFFC_FIRE_TOTEM = "Тотем огня";
+VUHDO_I18N_BUFFC_AIR_TOTEM = "Тотем воздуха";
+VUHDO_I18N_BUFFC_EARTH_TOTEM = "Тотем земли";
+VUHDO_I18N_BUFFC_WATER_TOTEM = "Тотем воды";
+VUHDO_I18N_BUFFC_WEAPON_ENCHANT = "Зачарование оружия";
+VUHDO_I18N_BUFFC_WEAPON_ENCHANT_2 = "Зачарование оружия 2";
+VUHDO_I18N_BUFFC_SHIELDS = "Щиты";
 -- Paladin
-VUHDO_I18N_BUFFC_BLESSING = "01Благословение";
-VUHDO_I18N_BUFFC_AURA = "02Аура";
-VUHDO_I18N_BUFFC_SEAL = "03Печать";
-
+VUHDO_I18N_BUFFC_BLESSING = "Благословение";
+VUHDO_I18N_BUFFC_SEAL = "Печать";
 -- Druids
-
 -- Warlock
-VUHDO_I18N_BUFFC_SKIN = "01Шкура";
-
+VUHDO_I18N_BUFFC_SKIN = "Шкура";
 -- Mage
-VUHDO_I18N_BUFFC_ARMOR_MAGE = "03доспех";
-
+VUHDO_I18N_BUFFC_ARMOR_MAGE = "Доспех";
 -- Death Knight
-VUHDO_SPELL_ID_BUFFC_PRESENCE    = "03Власть";
-
+VUHDO_BUFFC_PRESENCE    = "Власть";
 -- Warrior
-VUHDO_I18N_BUFFC_SHOUT = "01крик";
-
+VUHDO_I18N_BUFFC_SHOUT = "Крик";
 -- Hunter
-VUHDO_I18N_BUFFC_ASPECT = "02Дух";
-
-
+VUHDO_I18N_BUFFC_ASPECT = "Дух";
+-- Monk
+VUHDO_I18N_BUFFC_STANCE = "Stance";
 -- Key Binding Headers/Names
 -- @EXACT = false
-BINDING_HEADER_VUHDO_TITLE = "VuhDo - рамки рейда";
-BINDING_NAME_VUHDO_KEY_ASSIGN_1 = "Мышь 1";
-BINDING_NAME_VUHDO_KEY_ASSIGN_2 = "Мышь 2";
-BINDING_NAME_VUHDO_KEY_ASSIGN_3 = "Мышь 3";
-BINDING_NAME_VUHDO_KEY_ASSIGN_4 = "Мышь 4";
-BINDING_NAME_VUHDO_KEY_ASSIGN_5 = "Мышь 5";
-BINDING_NAME_VUHDO_KEY_ASSIGN_6 = "Мышь 6";
-BINDING_NAME_VUHDO_KEY_ASSIGN_7 = "Мышь 7";
-BINDING_NAME_VUHDO_KEY_ASSIGN_8 = "Мышь 8";
-BINDING_NAME_VUHDO_KEY_ASSIGN_9 = "Мышь 9";
-BINDING_NAME_VUHDO_KEY_ASSIGN_10 = "Мышь 10";
-BINDING_NAME_VUHDO_KEY_ASSIGN_11 = "Мышь 11";
-BINDING_NAME_VUHDO_KEY_ASSIGN_12 = "Мышь 12";
-BINDING_NAME_VUHDO_KEY_ASSIGN_13 = "Мышь 13";
-BINDING_NAME_VUHDO_KEY_ASSIGN_14 = "Мышь 14";
-BINDING_NAME_VUHDO_KEY_ASSIGN_15 = "Мышь 15";
-BINDING_NAME_VUHDO_KEY_ASSIGN_16 = "Мышь 16";
+BINDING_HEADER_VUHDO_TITLE = "VuhDo";
+BINDING_NAME_VUHDO_KEY_ASSIGN_1 = "Заклинание 1";
+BINDING_NAME_VUHDO_KEY_ASSIGN_2 = "Заклинание 2";
+BINDING_NAME_VUHDO_KEY_ASSIGN_3 = "Заклинание 3";
+BINDING_NAME_VUHDO_KEY_ASSIGN_4 = "Заклинание 4";
+BINDING_NAME_VUHDO_KEY_ASSIGN_5 = "Заклинание 5";
+BINDING_NAME_VUHDO_KEY_ASSIGN_6 = "Заклинание 6";
+BINDING_NAME_VUHDO_KEY_ASSIGN_7 = "Заклинание 7";
+BINDING_NAME_VUHDO_KEY_ASSIGN_8 = "Заклинание 8";
+BINDING_NAME_VUHDO_KEY_ASSIGN_9 = "Заклинание 9";
+BINDING_NAME_VUHDO_KEY_ASSIGN_10 = "Заклинание 10";
+BINDING_NAME_VUHDO_KEY_ASSIGN_11 = "Заклинание 11";
+BINDING_NAME_VUHDO_KEY_ASSIGN_12 = "Заклинание 12";
+BINDING_NAME_VUHDO_KEY_ASSIGN_13 = "Заклинание 13";
+BINDING_NAME_VUHDO_KEY_ASSIGN_14 = "Заклинание 14";
+BINDING_NAME_VUHDO_KEY_ASSIGN_15 = "Заклинание 15";
+BINDING_NAME_VUHDO_KEY_ASSIGN_16 = "Заклинание 16";
 
-BINDING_NAME_VUHDO_KEY_ASSIGN_SMART_BUFF = "Быстрый Бафф";
+BINDING_NAME_VUHDO_KEY_ASSIGN_SMART_BUFF = "Умный бафф";
 
-VUHDO_I18N_MOUSE_OVER_BINDING = "Клавиши";
-VUHDO_I18N_UNASSIGNED = "(неназначенно)";
+VUHDO_I18N_MOUSE_OVER_BINDING = "Применить заклинание";
+VUHDO_I18N_UNASSIGNED = "(не назначено)";
 
 
 -- #+V1.89
@@ -197,10 +175,10 @@ VUHDO_I18N_VEHICLES = "Транспорт";
 
 
 -- #+v1.94
-VUHDO_I18N_DEFAULT_RES_ANNOUNCE = "Вернись к жизни!";
+VUHDO_I18N_DEFAULT_RES_ANNOUNCE = "vuhdo, вернись к жизни!";
 
 -- #v+1.151
-VUHDO_I18N_MAIN_ASSISTS = "Помощник";
+VUHDO_I18N_MAIN_ASSISTS = "Наводчики";
 
 -- #v+1.169
 VUHDO_I18N_O_REALLY = "Точно?";
@@ -219,49 +197,47 @@ VUHDO_I18N_PROMOTE_RAID_LEADER = "Назначить лидером рейда";
 VUHDO_I18N_PROMOTE_ASSISTANT = "Назначить помощником";
 VUHDO_I18N_DEMOTE_ASSISTANT = "Разжаловать из помощников";
 VUHDO_I18N_PROMOTE_MASTER_LOOTER = "Назначить ответственным за добычу";
-VUHDO_I18N_MT_NUMBER = "ГТ #";
-VUHDO_I18N_ROLE_OVERRIDE = "Роль переопределения";
+VUHDO_I18N_MT_NUMBER = "Главный Танк #";
+VUHDO_I18N_ROLE_OVERRIDE = "Исполняемая роль";
 VUHDO_I18N_MELEE_TANK = "Ближний бой - Танк";
-VUHDO_I18N_MELEE_DPS = "Ближний бой - DPS";
-VUHDO_I18N_RANGED_DPS = "Дальний бой - DPS";
+VUHDO_I18N_MELEE_DPS = "Ближний бой - ДД";
+VUHDO_I18N_RANGED_DPS = "Дальний бой - ДД";
 VUHDO_I18N_RANGED_HEALERS = "Дальний бой - Лекарь";
-VUHDO_I18N_AUTO_DETECT = "<авто обнаруж.>";
+VUHDO_I18N_AUTO_DETECT = "<автообнаружение>";
 VUHDO_I18N_PROMOTE_ASSIST_MSG_1 = "Произведён |cffffe566";
 VUHDO_I18N_PROMOTE_ASSIST_MSG_2 = "|r в помощники.";
 VUHDO_I18N_DEMOTE_ASSIST_MSG_1 = "Разжалует |cffffe566";
 VUHDO_I18N_DEMOTE_ASSIST_MSG_2 = "|r из помощников.";
 VUHDO_I18N_RESET_ROLES = "Сбросить роли";
-VUHDO_I18N_LOAD_KEY_SETUP = "Набор клавиш";
+VUHDO_I18N_LOAD_KEY_SETUP = "Загрузить набор клавиш";
 VUHDO_I18N_BUFF_ASSIGN_1 = "Бафф |cffffe566";
 VUHDO_I18N_BUFF_ASSIGN_2 = "|r был назначен на |cffffe566";
 VUHDO_I18N_BUFF_ASSIGN_3 = "|r";
-VUHDO_I18N_RESS_ERR_1 = "Не может воскресить, ";
-VUHDO_I18N_RESS_ERR_2 = " встал призраком.";
-VUHDO_I18N_MACRO_KEY_ERR_1 = "Ошибка: Keyboard mouse-over macro size exceeds limit for spell: ";
-VUHDO_I18N_MACRO_KEY_ERR_2 = "/256 Персонажи). Попробуйте уменьшить варианты автоматического пожара!!!";
-VUHDO_I18N_MACRO_NUM_ERR = "Максимальное количество макросов на персонаже! Не могу создать макрос для: ";
-VUHDO_I18N_SMARTBUFF_ERR_1 = "VuhDo: Невозможно использовать автобафф в бою!";
-VUHDO_I18N_SMARTBUFF_ERR_2 = "VuhDo: Цель недоступна для баффа ";
-VUHDO_I18N_SMARTBUFF_ERR_3 = " Игроки вне зоны для ";
-VUHDO_I18N_SMARTBUFF_ERR_4 = "VuhDo: Нет баффа.";
-VUHDO_I18N_SMARTBUFF_OKAY_1 = "VuhDo: Бафф есть |cffffffff";
-VUHDO_I18N_SMARTBUFF_OKAY_2 = "|r on ";
-VUHDO_I18N_SET_BUFF_TARGET_1 = "Настройка бафа цели для ";
-VUHDO_I18N_SET_BUFF_TARGET_2 = " to ";
+VUHDO_I18N_MACRO_KEY_ERR_1 = "ОШИБКА: размер макроса, назначенного на клавишу превышает ограничение: ";
+VUHDO_I18N_MACRO_KEY_ERR_2 = "/256 символов). Попробуйте уменьшить автоиспользование!";
+VUHDO_I18N_MACRO_NUM_ERR = "Превышено максимальное количество макросов для персонажа! Не удается создать макрос для: ";
+VUHDO_I18N_SMARTBUFF_ERR_1 = "VuhDo: Нельзя применять умный бафф в бою!";
+VUHDO_I18N_SMARTBUFF_ERR_2 = "VuhDo: Нет доступных целей для ";
+VUHDO_I18N_SMARTBUFF_ERR_3 = " игроков вне зоны действия для ";
+VUHDO_I18N_SMARTBUFF_ERR_4 = "VuhDo: Нечего применять.";
+VUHDO_I18N_SMARTBUFF_OKAY_1 = "VuhDo: Накладываю |cffffffff";
+VUHDO_I18N_SMARTBUFF_OKAY_2 = "|r на ";
+VUHDO_I18N_SET_BUFF_TARGET_1 = "Установка цели баффа для ";
+VUHDO_I18N_SET_BUFF_TARGET_2 = " до ";
 
 
 -- #+v1.189
-VUHDO_I18N_UNKNOWN = "неизвестно";
-VUHDO_I18N_SELF = "Скрыть\nсебя";
+VUHDO_I18N_UNKNOWN = "Неизвестно";
+VUHDO_I18N_SELF = "Вы";
 VUHDO_I18N_MELEES = "Ближний бой";
 VUHDO_I18N_RANGED = "Дальний бой";
 
 -- #+1.196
 VUHDO_I18N_OPTIONS_NOT_LOADED = ">>> Модуль настроек VuhDo не загружен! <<<";
-VUHDO_I18N_SPELL_LAYOUT_NOT_EXIST_1 = "Ошибка: Размещение заклинания \"";
+VUHDO_I18N_SPELL_LAYOUT_NOT_EXIST_1 = "Ошибка: Раскладка способностей \"";
 VUHDO_I18N_SPELL_LAYOUT_NOT_EXIST_2 = "\" не существует.";
 VUHDO_I18N_AUTO_ARRANG_1 = "Количество участников группы изменено на: ";
-VUHDO_I18N_AUTO_ARRANG_2 = ". Автокресловочное расположение: \"";
+VUHDO_I18N_AUTO_ARRANG_2 = ". Автоприменение расположения: \"";
 
 -- #+1.209
 VUHDO_I18N_OWN_GROUP_LONG = "Свою группу";
@@ -269,122 +245,121 @@ VUHDO_I18N_TRACK_BUFFS_FOR = "Слежение баффа для ...";
 
 VUHDO_I18N_NO_FOCUS = "[нет фокуса]";
 VUHDO_I18N_NOT_AVAILABLE = "[ N/A ]";
-VUHDO_I18N_SHIELD_ABSORPTION = "Статус\nщита";
+VUHDO_I18N_SHIELD_ABSORPTION = "Статус щита";
 
 
 -- #+1.237
 VUHDO_I18N_TT_DISTANCE = "|cffffb233Расстояние:|r";
 VUHDO_I18N_TT_OF = " - ";
-VUHDO_I18N_YARDS = "метр(а/ов)";
+VUHDO_I18N_YARDS = "метров";
 
 
 -- #+1.252
 VUHDO_I18N_PANEL = "Панель";
 
-VUHDO_I18N_BOUQUET_AGGRO = "Угроза";
-VUHDO_I18N_BOUQUET_OUT_OF_RANGE = "Дальность";
-VUHDO_I18N_BOUQUET_IN_RANGE = "Дальность, в";
-VUHDO_I18N_BOUQUET_IN_YARDS = "Расстояние < метров";
-VUHDO_I18N_BOUQUET_OTHER_HOTS = "ХоТы других игроков";
-VUHDO_I18N_BOUQUET_DEBUFF_DISPELLABLE = "Дебаф - рассеиваемый";
-VUHDO_I18N_BOUQUET_DEBUFF_MAGIC = "Дебаф - магия";
-VUHDO_I18N_BOUQUET_DEBUFF_DISEASE = "Дебаф - болезнь";
-VUHDO_I18N_BOUQUET_DEBUFF_POISON = "Дебаф - яд";
-VUHDO_I18N_BOUQUET_DEBUFF_CURSE = "Дебаф - проклятие";
-VUHDO_I18N_BOUQUET_CHARMED = "Контроль разума";
-VUHDO_I18N_BOUQUET_DEAD = "Труп";
-VUHDO_I18N_BOUQUET_DISCONNECTED = "Разъединён";
-VUHDO_I18N_BOUQUET_AFK = "AFK";
-VUHDO_I18N_BOUQUET_PLAYER_TARGET = "Цель игрока";
-VUHDO_I18N_BOUQUET_MOUSEOVER_TARGET = "Наведение мыши\nна 1 цель";
-VUHDO_I18N_BOUQUET_MOUSEOVER_GROUP = "Наведение мыши\nна группу";
-VUHDO_I18N_BOUQUET_HEALTH_BELOW = "Здоровье < %";
-VUHDO_I18N_BOUQUET_MANA_BELOW = "Мана < %";
-VUHDO_I18N_BOUQUET_THREAT_ABOVE = "Угроза > %";
-VUHDO_I18N_BOUQUET_NUM_IN_CLUSTER = "Игроки в кластере";
-VUHDO_I18N_BOUQUET_CLASS_COLOR = "Окраска по классу";
-VUHDO_I18N_BOUQUET_ALWAYS = "Всегда цельный";
-VUHDO_I18N_SWIFTMEND_POSSIBLE = "Восстановление";
-VUHDO_I18N_BOUQUET_MOUSEOVER_CLUSTER = "Под указателем мыши";
-VUHDO_I18N_THREAT_LEVEL_MEDIUM = "Высокая угроза";
-VUHDO_I18N_THREAT_LEVEL_HIGH = "Смешанная угроза";
-VUHDO_I18N_BOUQUET_STATUS_HEALTH = "Здоровье в %";
-VUHDO_I18N_BOUQUET_STATUS_MANA = "Мана  %";
-VUHDO_I18N_BOUQUET_STATUS_OTHER_POWERS = "Энергия в %";
-VUHDO_I18N_BOUQUET_STATUS_INCOMING = "Вход. исцеление в %";
-VUHDO_I18N_BOUQUET_STATUS_THREAT = "Угроза в %";
+VUHDO_I18N_BOUQUET_AGGRO = "Флаг: Агро";
+VUHDO_I18N_BOUQUET_OUT_OF_RANGE = "Флаг: дальность, вне";
+VUHDO_I18N_BOUQUET_IN_RANGE = "Флаг: дальность, в";
+VUHDO_I18N_BOUQUET_IN_YARDS = "Флаг: Расстояние < ярдов";
+VUHDO_I18N_BOUQUET_OTHER_HOTS = "Флаг: HoT'ы других игроков";
+VUHDO_I18N_BOUQUET_DEBUFF_DISPELLABLE = "Флаг: Дебафф, рассеиваемый";
+VUHDO_I18N_BOUQUET_DEBUFF_MAGIC = "Флаг: Дебафф - магия";
+VUHDO_I18N_BOUQUET_DEBUFF_DISEASE = "Флаг: Дебаф - болезнь";
+VUHDO_I18N_BOUQUET_DEBUFF_POISON = "Флаг: Дебаф - яд";
+VUHDO_I18N_BOUQUET_DEBUFF_CURSE = "Флаг: Дебаф - проклятие";
+VUHDO_I18N_BOUQUET_CHARMED = "Флаг: Подчинение";
+VUHDO_I18N_BOUQUET_DEAD = "Флаг: Труп";
+VUHDO_I18N_BOUQUET_DISCONNECTED = "Флаг: Не в сети";
+VUHDO_I18N_BOUQUET_AFK = "Флаг: Отошел";
+VUHDO_I18N_BOUQUET_PLAYER_TARGET = "Флаг: Цель игрока";
+VUHDO_I18N_BOUQUET_MOUSEOVER_TARGET = "Флаг: Курсор над целью";
+VUHDO_I18N_BOUQUET_MOUSEOVER_GROUP = "Флаг: Курсор над группой";
+VUHDO_I18N_BOUQUET_HEALTH_BELOW = "Флаг: Здоровье < %";
+VUHDO_I18N_BOUQUET_MANA_BELOW = "Флаг: Мана < %";
+VUHDO_I18N_BOUQUET_THREAT_ABOVE = "Флаг: Угроза > %";
+VUHDO_I18N_BOUQUET_NUM_IN_CLUSTER = "Флаг: Кластер >= игроков";
+VUHDO_I18N_BOUQUET_CLASS_COLOR = "Флаг: Цвет класса";
+VUHDO_I18N_BOUQUET_ALWAYS = "Флаг: Фиксированный цвет";
+VUHDO_I18N_SWIFTMEND_POSSIBLE = "Флаг: Быстрое восстановление";
+VUHDO_I18N_BOUQUET_MOUSEOVER_CLUSTER = "Флаг: Курсор над кластером";
+VUHDO_I18N_THREAT_LEVEL_MEDIUM = "Флаг: Угроза, высокая";
+VUHDO_I18N_THREAT_LEVEL_HIGH = "Флаг: Угроза, критическая";
+VUHDO_I18N_BOUQUET_STATUS_HEALTH = "Статус: Здоровье %";
+VUHDO_I18N_BOUQUET_STATUS_MANA = "Статус: Мана %";
+VUHDO_I18N_BOUQUET_STATUS_OTHER_POWERS = "Статус: Энергия %";
+VUHDO_I18N_BOUQUET_STATUS_INCOMING = "Статус: Вход. Исцеление %";
+VUHDO_I18N_BOUQUET_STATUS_THREAT = "Статус: Угроза %";
 VUHDO_I18N_BOUQUET_NEW_ITEM_NAME = "-- введите сюда (де)баф --";
 
 
-VUHDO_I18N_DEF_BOUQUET_TANK_COOLDOWNS = "Кулдауны танка";
-VUHDO_I18N_DEF_BOUQUET_SIRUS_HEALER = "Sirus: хилер-бафы";
-VUHDO_I18N_DEF_BOUQUET_PW_S_WEAKENED_SOUL = "Слово силы Щит";
-VUHDO_I18N_DEF_BOUQUET_BORDER_MULTI_AGGRO = "Границы и угроза";
-VUHDO_I18N_DEF_BOUQUET_BORDER_MULTI = "Несколько границ";
-VUHDO_I18N_DEF_BOUQUET_BORDER_SIMPLE = "Одна граница";
-VUHDO_I18N_DEF_BOUQUET_SWIFTMENDABLE = "Swift Mendable";
-VUHDO_I18N_DEF_BOUQUET_MOUSEOVER_SINGLE = "Наведение мыши: один";
-VUHDO_I18N_DEF_BOUQUET_MOUSEOVER_MULTI = "Наведение мыши: несколько";
-VUHDO_I18N_DEF_BOUQUET_AGGRO_INDICATOR = "Индикатор угрозы";
-VUHDO_I18N_DEF_BOUQUET_CLUSTER_MOUSE_HOVER = "Кластер: Mouse Hover";
-VUHDO_I18N_DEF_BOUQUET_THREAT_MARKS = "Метки при угрозе";
-VUHDO_I18N_DEF_BOUQUET_BAR_MANA_ALL = "Все виды энергии";
-VUHDO_I18N_DEF_BOUQUET_BAR_MANA_ONLY = "Полоса маны";
-VUHDO_I18N_DEF_BOUQUET_BAR_THREAT = "Уровень угрозы";
+VUHDO_I18N_DEF_BOUQUET_TANK_COOLDOWNS = "Откаты танка";
+VUHDO_I18N_DEF_BOUQUET_PW_S_WEAKENED_SOUL = "СС:Щ и Ослабленная душа";
+VUHDO_I18N_DEF_BOUQUET_BORDER_MULTI_AGGRO = "Границы: Комплексная + угроза";
+VUHDO_I18N_DEF_BOUQUET_BORDER_MULTI = "Границы: Комплексная";
+VUHDO_I18N_DEF_BOUQUET_BORDER_SIMPLE = "Границы: Простая";
+VUHDO_I18N_DEF_BOUQUET_SWIFTMENDABLE = "Доступен для Быстрого Восстановления";
+VUHDO_I18N_DEF_BOUQUET_MOUSEOVER_SINGLE = "Наведение мыши: Цель";
+VUHDO_I18N_DEF_BOUQUET_MOUSEOVER_MULTI = "Наведение мыши: Группа";
+VUHDO_I18N_DEF_BOUQUET_AGGRO_INDICATOR = "Индикатор Агро";
+VUHDO_I18N_DEF_BOUQUET_CLUSTER_MOUSE_HOVER = "Кластер: Наведение мыши";
+VUHDO_I18N_DEF_BOUQUET_THREAT_MARKS = "Угроза: Метки";
+VUHDO_I18N_DEF_BOUQUET_BAR_MANA_ALL = "Полоса маны: Все виды энергии";
+VUHDO_I18N_DEF_BOUQUET_BAR_MANA_ONLY = "Полоса маны: Мана";
+VUHDO_I18N_DEF_BOUQUET_BAR_THREAT = "Угроза: Статус";
 
 
-VUHDO_I18N_CUSTOM_ICON_NONE = "По умолчанию";
+VUHDO_I18N_CUSTOM_ICON_NONE = "- Нет / По умолчанию -";
 VUHDO_I18N_CUSTOM_ICON_GLOSSY = "Блестящий";
 VUHDO_I18N_CUSTOM_ICON_MOSAIC = "Мозаика";
 VUHDO_I18N_CUSTOM_ICON_CLUSTER = "Кластер";
-VUHDO_I18N_CUSTOM_ICON_FLAT = "Плоский";
-VUHDO_I18N_CUSTOM_ICON_SPOT = "Крапинка";
-VUHDO_I18N_CUSTOM_ICON_CIRCLE = "Круг";
+VUHDO_I18N_CUSTOM_ICON_FLAT = "Простой";
+VUHDO_I18N_CUSTOM_ICON_SPOT = "Пятно";
+VUHDO_I18N_CUSTOM_ICON_CIRCLE = "Окружность";
 VUHDO_I18N_CUSTOM_ICON_SKETCHED = "Набросок";
 VUHDO_I18N_CUSTOM_ICON_RHOMB = "Ромб";
 
 
 VUHDO_I18N_OUTER_BORDER = "Снаружи";
 VUHDO_I18N_INNER_BORDER = "Внутри";
-VUHDO_I18N_SWIFTMEND_INDICATOR = "Особый ДоТ";
+VUHDO_I18N_SWIFTMEND_INDICATOR = "Быстр. Восст.";
 VUHDO_I18N_MOUSEOVER_HIGHLIGHTER = "Наведение мыши";
 VUHDO_I18N_THREAT_MARKS = "Метки угрозы";
 VUHDO_I18N_THREAT_BAR = "Полоса угрозы";
-VUHDO_I18N_AGGRO_LINE = "Линия агро";
-VUHDO_I18N_MANA_BAR = "Полоса маны";
+VUHDO_I18N_AGGRO_LINE = "Полоса Агро";
+VUHDO_I18N_MANA_BAR = "Полоска маны";
 VUHDO_I18N_BORDER_WIDTH = "Ширина";
 
-VUHDO_I18N_ERROR_NO_PROFILE = "Ошибка: Нету профиля с названием: ";
+VUHDO_I18N_ERROR_NO_PROFILE = "Ошибка: Нет профиля с названием: ";
 VUHDO_I18N_PROFILE_LOADED = "Профиль успешно загружен: ";
 VUHDO_I18N_PROFILE_SAVED = "Профиль успешно сохранен: ";
 VUHDO_I18N_PROFILE_OVERWRITE_1 = "Профиль";
-VUHDO_I18N_PROFILE_OVERWRITE_2 = "is currently owned by\nanother toon";
+VUHDO_I18N_PROFILE_OVERWRITE_2 = "закреплен за\nдругим персонажем";
 VUHDO_I18N_PROFILE_OVERWRITE_3 = "\n- Перезаписать: Существующий профиль будет перезаписан.\n- Копировать: Создать и сохранить копию. Сохранив текущий профиль.";
 VUHDO_I18N_COPY = "Копировать";
 VUHDO_I18N_OVERWRITE = "Перезаписать";
-VUHDO_I18N_DISCARD = "Отвергнуть";
+VUHDO_I18N_DISCARD = "Отменить";
 
 -- 2.0, alpha #2
-VUHDO_I18N_DEF_BAR_BACKGROUND_SOLID = "Заливка";
-VUHDO_I18N_DEF_BAR_BACKGROUND_CLASS_COLOR = "Фон по цвету класса";
+VUHDO_I18N_DEF_BAR_BACKGROUND_SOLID = "Фон: Фиксированный";
+VUHDO_I18N_DEF_BAR_BACKGROUND_CLASS_COLOR = "Фон: Цвет класса";
 
 -- 2.0 alpha #9
-VUHDO_I18N_BOUQUET_DEBUFF_BAR_COLOR = "Дебаф";
-VUHDO_I18N_BACKGROUND_BAR = "Фон полос";
+VUHDO_I18N_BOUQUET_DEBUFF_BAR_COLOR = "Флаг: Дебафф, настраиваемый";
+VUHDO_I18N_BACKGROUND_BAR = "Фон полосы";
 
 -- 2.0 alpha #11
 VUHDO_I18N_HEALTH_BAR = "Полоса здоровья";
-VUHDO_I18N_DEF_BOUQUET_BAR_HEALTH = "Полоса здоровья: (типичный)";
-VUHDO_I18N_UPDATE_RAID_TARGET = "Цвет цели рейда";
-VUHDO_I18N_BOUQUET_OVERHEAL_HIGHLIGHT = "Избыточное лечение";
-VUHDO_I18N_BOUQUET_EMERGENCY_COLOR = "Критическое положение";
-VUHDO_I18N_BOUQUET_HEALTH_ABOVE = "Здоровье > %";
-VUHDO_I18N_BOUQUET_RESURRECTION = "Воскрешение";
-VUHDO_I18N_BOUQUET_STACKS_COLOR = "Цвет стаков";
+VUHDO_I18N_DEF_BOUQUET_BAR_HEALTH = "Здоровье (градиент)";
+VUHDO_I18N_UPDATE_RAID_TARGET = "Флаг: Цвет цели рейда";
+VUHDO_I18N_BOUQUET_OVERHEAL_HIGHLIGHT = "Цвет: подсветка переисцеления";
+VUHDO_I18N_BOUQUET_EMERGENCY_COLOR = "Цвет: критическое положение";
+VUHDO_I18N_BOUQUET_HEALTH_ABOVE = "Флаг: Здоровье > %";
+VUHDO_I18N_BOUQUET_RESURRECTION = "Флаг: Воскрешение";
+VUHDO_I18N_BOUQUET_STACKS_COLOR = "Цвет: Стаки";
 
 -- 2.1
-VUHDO_I18N_DEF_BOUQUET_BAR_HEALTH_SOLID = "Здоровье: (твердый)";
-VUHDO_I18N_DEF_BOUQUET_BAR_HEALTH_CLASS_COLOR = "Здоровье: (цвет класса)";
+VUHDO_I18N_DEF_BOUQUET_BAR_HEALTH_SOLID = "Здоровье (простое)";
+VUHDO_I18N_DEF_BOUQUET_BAR_HEALTH_CLASS_COLOR = "Здоровье (цвет класса)";
 
 -- 2.9
 VUHDO_I18N_NO_TARGET = "[нет цели]";
@@ -393,24 +368,110 @@ VUHDO_I18N_TT_RIGHT = " ПКМ: ";
 VUHDO_I18N_TT_MIDDLE = " СКМ: ";
 VUHDO_I18N_TT_BTN_4 = " Кнопка 4: ";
 VUHDO_I18N_TT_BTN_5 = " Кнопка 5: ";
-VUHDO_I18N_TT_WHEEL_UP = " Вверх: ";
-VUHDO_I18N_TT_WHEEL_DOWN = " Вниз: ";
+VUHDO_I18N_TT_WHEEL_UP = " Колесо вверх: ";
+VUHDO_I18N_TT_WHEEL_DOWN = " Колесо вниз: ";
 
 
 -- 2.13
 VUHDO_I18N_BOUQUET_CLASS_ICON = "Иконка: Класс";
-VUHDO_I18N_BOUQUET_RAID_ICON = "Иконка: Цель рейда";
+VUHDO_I18N_BOUQUET_RAID_ICON = "Иконка: Метка рейда";
 VUHDO_I18N_BOUQUET_ROLE_ICON = "Иконка: Роль";
 
 -- 2.18
 VUHDO_I18N_LOAD_PROFILE = "Загрузить профиль";
 
 -- 2.20
-VUHDO_I18N_DC_SHIELD_NO_MACROS = "Нет свободных слотов в макросах.";
-VUHDO_I18N_BROKER_TOOLTIP_1 = "|cffffff00Левый клик|r чтобы показать меню опций";
-VUHDO_I18N_BROKER_TOOLTIP_2 = "|cffffff00Правый клик|r чтобы показать всплывающее меню";
+VUHDO_I18N_DC_SHIELD_NO_MACROS = "Нет свободных слотов для макросов у этого персонажа... Временно отключено восстановление после разрыва связи.";
+VUHDO_I18N_BROKER_TOOLTIP_1 = "|cffffff00ЛКМ|r Окно настроек";
+VUHDO_I18N_BROKER_TOOLTIP_2 = "|cffffff00ПКМ|r Всплывающее меню";
+-- 2.54
+VUHDO_I18N_HOURS = "ч.";
+VUHDO_I18N_MINS = "мин.";
+VUHDO_I18N_SECS = "сек.";
+-- 2.65
+VUHDO_I18N_BOUQUET_CUSTOM_DEBUFF = "Иконка: Свой дебафф";
+-- 2.66
+VUHDO_I18N_OFF = "выкл";
+VUHDO_I18N_GHOST = "призрак";
+VUHDO_I18N_RIP = "мертв";
+VUHDO_I18N_DC = "d/c";
+VUHDO_I18N_FOC = "фок";
+VUHDO_I18N_TAR = "цель";
+VUHDO_I18N_VEHICLE = "O-O";
+-- 2.67
+VUHDO_I18N_BUFF_WATCH = "BuffWatch";
+VUHDO_I18N_HOTS = "HoT'ы";
+VUHDO_I18N_DEBUFFS = "Дебафф";
+VUHDO_I18N_BOUQUET_PLAYER_FOCUS = "Флаг: Фокус игрока";
+-- 2.69
+VUHDO_I18N_SIDE_BAR_LEFT = "Левая сторона";
+VUHDO_I18N_SIDE_BAR_RIGHT = "Правая сторона";
+VUHDO_I18N_OWN_PET = "Ваш питомец";
+-- 2.72
+VUHDO_I18N_SPELL = "Каст";
+VUHDO_I18N_COMMAND = "Команда";
+VUHDO_I18N_MACRO = "Макрос";
+VUHDO_I18N_ITEM = "Предмет";
+-- 2.75
+VUHDO_I18N_ERR_NO_BOUQUET = "\"%s\" ссылается на несуществующий букет \"%s\"";
 
--- Sirus healer presets (P1)
-VUHDO_I18N_SIRUS_PRESET_APPLIED = "Применён пресет Sirus: ";
-VUHDO_I18N_SIRUS_PRESET_NO_CLASS = "Нет пресета Sirus для этого класса (Жрец / Паладин / Друид / Шаман).";
-VUHDO_I18N_SIRUS_PRESET_SEEDED = "Пресеты Sirus: +%d новых, %d обновлено.";
+VUHDO_I18N_BOUQUET_HEALTH_BELOW_ABS = "Флаг: Здоровье < k";
+VUHDO_I18N_BOUQUET_HEALTH_ABOVE_ABS = "Флаг: Здоровье > k";
+VUHDO_I18N_SPELL_LAYOUT_NOT_EXIST = "Раскладка способностей \"%s\" не существует.";
+
+--VUHDO_I18N_ADDON_WARNING = "WARNING: Addon |cffffffff\"%s\"|r is enabled along with VuhDo, which may be problematic. Reason: %s";
+--VUHDO_I18N_MAY_CAUSE_LAGS = "May cause severe lags.";
+
+VUHDO_I18N_DISABLE_BY_VERSION = "!!! VUHDO ОТКЛЮЧЕН !!! Эта версия предназначена для игрового клиента версии %d и выше!!!"
+
+VUHDO_I18N_BOUQUET_STATUS_ALTERNATE_POWERS = "Полоса состояния: Альтернативная энергия %"
+VUHDO_I18N_BOUQUET_ALTERNATE_POWERS_ABOVE = "Флаг: Альтернативная энергия > %";
+VUHDO_I18N_DEF_ALTERNATE_POWERS = "Альтернативная энергия";
+VUHDO_I18N_BOUQUET_HOLY_POWER_EQUALS = "Флаг: Энергия Света ==";
+VUHDO_I18N_DEF_PLAYER_HOLY_POWER = "Энергия Света";
+VUHDO_I18N_CUSTOM_ICON_ONE_THIRD = "Трети: Одна";
+VUHDO_I18N_CUSTOM_ICON_TWO_THIRDS = "Трети: Две"
+VUHDO_I18N_CUSTOM_ICON_THREE_THIRDS = "Трети: Три";
+VUHDO_I18N_DEF_ROLE_ICON = "Иконка роли";
+VUHDO_I18N_DEF_BOUQUET_TARGET_HEALTH = "Здоровье (общее, цель)";
+VUHDO_I18N_TAPPED_COLOR = "Флаг: Присоединенный";
+VUHDO_I18N_ENEMY_STATE_COLOR = "Цвет: Союзник/Враг";
+VUHDO_I18N_BOUQUET_STATUS_ALWAYS_FULL = "Полоса состояния: всегда полная";
+VUHDO_I18N_BOUQUET_STATUS_FULL_IF_ACTIVE = "Полоса состояния: полная при активности";
+VUHDO_I18N_AOE_ADVICE = "Иконка: AOE Советник";
+VUHDO_I18N_DEF_AOE_ADVICE = "AOE Советник";
+VUHDO_I18N_BOUQUET_DURATION_ABOVE = "Флаг: Длительность > сек";
+VUHDO_I18N_BOUQUET_DURATION_BELOW = "Флаг: Длительность < сек";
+VUHDO_I18N_DEF_WRACK = "Синестра: Смятие";
+
+VUHDO_I18N_DEF_DIRECTION_ARROW = "Стрелка направления";
+VUHDO_I18N_BOUQUET_DIRECTION_ARROW = "Стрелка направления";
+VUHDO_I18N_DEF_RAID_LEADER = "Иконка: Лидер рейда";
+VUHDO_I18N_DEF_RAID_ASSIST = "Иконка: Помощник лидера";
+VUHDO_I18N_DEF_MASTER_LOOTER = "Иконка: Отвественный за добычу";
+VUHDO_I18N_DEF_PVP_STATUS = "Иконка: Статус PvP";
+
+VUHDO_I18N_GRID_MOUSEOVER_SINGLE = "Grid: Наведение мыши";
+VUHDO_I18N_GRID_BACKGROUND_BAR = "Grid: Фоновая полоса";
+VUHDO_I18N_DEF_BIT_O_GRID = "Bit'o'Grid";
+VUHDO_I18N_DEF_VUHDO_ESQUE = "Vuhdo'esque";
+
+
+VUHDO_I18N_DEF_ROLE_COLOR = "Цвет роли";
+VUHDO_I18N_BOUQUET_ROLE_TANK = "Флаг: Роль - танк";
+VUHDO_I18N_BOUQUET_ROLE_DAMAGE = "Флаг: Роль - ДД";
+VUHDO_I18N_BOUQUET_ROLE_HEALER = "Флаг: Роль - Целитель";
+VUHDO_I18N_BOUQUET_STACKS = "Флаг: Стаки >";
+
+VUHDO_I18N_BOUQUET_TARGET_RAID_ICON = "Icon: Target's Raid Symbol";
+VUHDO_I18N_BOUQUET_OWN_CHI_EQUALS = "Flag: Own Chi ==";
+VUHDO_I18N_CUSTOM_ICON_FOUR_THIRDS = "Thirds: Four";
+VUHDO_I18N_CUSTOM_ICON_FIVE_THIRDS = "Thirds: Five";
+VUHDO_I18N_DEF_RAID_CDS = "Raid Cooldowns";
+VUHDO_I18N_BOUQUET_STATUS_CLASS_COLOR_IF_ACTIVE = "Flag: Class Color if active";
+
+VUHDO_I18N_DEF_PVP_FLAGS="PvP Flag Carriers";
+VUHDO_I18N_DEF_STATUS_SHIELD = "Statusbar: Shield";
+VUHDO_I18N_TARGET = "Target";
+VUHDO_I18N_FOCUS = "Focus";
+VUHDO_I18N_DEF_STATUS_OVERSHIELDED = "Statusbar: Overshielded";

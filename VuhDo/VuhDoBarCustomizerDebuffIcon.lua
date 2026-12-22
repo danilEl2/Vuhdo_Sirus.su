@@ -1,11 +1,7 @@
-local VUHDO_FULL_DURATION_DEBUFFS = {
-	[GetSpellInfo(73912)] = true -- Necrotic Plague, Lich King
-};
-
 VUHDO_MAY_DEBUFF_ANIM = true;
 
-local VUHDO_DEBUFF_ICONS = {};
-local sScale, sIsAnim, sIsTimer, sIsStacks, sIsName;
+local VUHDO_DEBUFF_ICONS = { };
+local sIsName;
 
 -- BURST CACHE ---------------------------------------------------
 
@@ -13,226 +9,260 @@ local floor = floor;
 local GetTime = GetTime;
 local pairs = pairs;
 local twipe = table.wipe;
-local _ = _;
+local _;
+local huge = math.huge;
 
-local VUHDO_GLOBAL = getfenv();
+local _G = getfenv();
 
 local VUHDO_getUnitButtons;
+local VUHDO_getUnitButtonsSafe;
 local VUHDO_getBarIconTimer
-local VUHDO_getBarIconCounter
-local VUHDO_getBarIconFrame
-local VUHDO_getBarIcon
-local VUHDO_getBarIconName
+local VUHDO_getBarIconCounter;
+local VUHDO_getBarIconFrame;
+local VUHDO_getBarIcon;
+local VUHDO_getBarIconName;
+local VUHDO_getShieldPerc;
 
 local VUHDO_CONFIG;
-local sCuDeConfig;
+local sCuDeStoredSettings;
+local sMaxIcons;
+local sStaticConfig;
 
-function VUHDO_customDebuffIconsInitBurst()
+local sEmpty = { };
+
+function VUHDO_customDebuffIconsInitLocalOverrides()
 	-- functions
-	VUHDO_getUnitButtons = VUHDO_GLOBAL["VUHDO_getUnitButtons"];
-	VUHDO_getBarIconTimer = VUHDO_GLOBAL["VUHDO_getBarIconTimer"];
-	VUHDO_getBarIconCounter = VUHDO_GLOBAL["VUHDO_getBarIconCounter"];
-	VUHDO_getBarIconFrame = VUHDO_GLOBAL["VUHDO_getBarIconFrame"];
-	VUHDO_getBarIcon = VUHDO_GLOBAL["VUHDO_getBarIcon"];
-	VUHDO_getBarIconName = VUHDO_GLOBAL["VUHDO_getBarIconName"];
+	VUHDO_getUnitButtons = _G["VUHDO_getUnitButtons"];
+	VUHDO_getBarIconTimer = _G["VUHDO_getBarIconTimer"];
+	VUHDO_getBarIconCounter = _G["VUHDO_getBarIconCounter"];
+	VUHDO_getBarIconFrame = _G["VUHDO_getBarIconFrame"];
+	VUHDO_getBarIcon = _G["VUHDO_getBarIcon"];
+	VUHDO_getBarIconName = _G["VUHDO_getBarIconName"];
+	VUHDO_getShieldPerc = _G["VUHDO_getShieldPerc"];
+	VUHDO_getUnitButtonsSafe = _G["VUHDO_getUnitButtonsSafe"];
 
-	VUHDO_CONFIG = VUHDO_GLOBAL["VUHDO_CONFIG"];
-	sCuDeConfig = VUHDO_CONFIG["CUSTOM_DEBUFF"];
+	VUHDO_CONFIG = _G["VUHDO_CONFIG"];
+	sCuDeStoredSettings = VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"];
+	sMaxIcons = VUHDO_CONFIG["CUSTOM_DEBUFF"]["max_num"];
+	if (sMaxIcons < 1) then -- Damit das Bouquet item "Letzter Debuff" funktioniert
+		sMaxIcons = 1;
+	end
+	sIsName = VUHDO_CONFIG["CUSTOM_DEBUFF"]["isName"];
+
+	sStaticConfig = {
+		["animate"] = VUHDO_CONFIG["CUSTOM_DEBUFF"]["animate"],
+		["timer"] = VUHDO_CONFIG["CUSTOM_DEBUFF"]["timer"],
+		["isStacks"] = VUHDO_CONFIG["CUSTOM_DEBUFF"]["isStacks"],
+		["isAliveTime"] = false,
+		["isFullDuration"] = false
+	};
+
 end
 
 ----------------------------------------------------
 
 --
 local tAliveTime;
-local tDelta;
-local tIconFrame;
-local tCnt;
-local tIconInfo;
-local tTimestamp;
-local tExpiry, tRemain;
+local tRemain;
 local tStacks;
-local sMaxIcons;
 local tCuDeStoConfig;
-local tIconIndex;
+local tNameLabel;
+local tTimeStamp;
+local tShieldPerc;
+local tName;
+local tButton;
+local tIsAnim;
+local function VUHDO_animateDebuffIcon(aButton, anIconInfo, aNow, anIconIndex, anIsInit, aUnit)
 
-local function VUHDO_animateDebuffIcon(aButton, someIconInfos, aNow)
-	for tCnt = 1, sMaxIcons do
-		tIconIndex = tCnt + 39;
-		tIconInfo = someIconInfos[tCnt];
-		if (tIconInfo ~= nil) then
-			tCuDeStoConfig = sCuDeConfig["STORED_SETTINGS"][tIconInfo[3]];
-			if (tCuDeStoConfig == nil) then
-				sIsAnim = sCuDeConfig["animate"] and VUHDO_MAY_DEBUFF_ANIM;
-				sIsTimer = sCuDeConfig["timer"];
-				sIsStacks = sCuDeConfig["isStacks"];
+	tCuDeStoConfig = sCuDeStoredSettings[anIconInfo[3]] or sStaticConfig;
+	tIsAnim = tCuDeStoConfig["animate"] and VUHDO_MAY_DEBUFF_ANIM;
+	tTimeStamp = anIconInfo[2];
+	tAliveTime = anIsInit and 0 or aNow - tTimeStamp;
+	tName = anIconInfo[3];
+
+	if tCuDeStoConfig["timer"] then
+		if tCuDeStoConfig["isAliveTime"] then
+			VUHDO_getBarIconTimer(aButton, anIconIndex):SetText(tAliveTime < 99.5 and floor(tAliveTime + 0.5) or ">>");
+		else
+			tRemain = (anIconInfo[4] or aNow - 1) - aNow;
+
+			if tRemain >= 0 and (tRemain < 10 or tCuDeStoConfig["isFullDuration"]) then
+				VUHDO_getBarIconTimer(aButton, anIconIndex):SetText(tRemain > 100 and ">>" or floor(tRemain));
 			else
-				sIsAnim = tCuDeStoConfig["animate"] and VUHDO_MAY_DEBUFF_ANIM;
-				sIsTimer = tCuDeStoConfig["timer"];
-				sIsStacks = tCuDeStoConfig["isStacks"];
-			end
-			sIsName = sCuDeConfig["isName"];
-			tExpiry = tIconInfo[4];
-
-			if (sIsTimer and tExpiry ~= nil) then
-				tRemain = tExpiry - aNow;
-				if (tRemain >= 0 and (tRemain < 10 or VUHDO_FULL_DURATION_DEBUFFS[tIconInfo[3]])) then
-					VUHDO_getBarIconTimer(aButton, tIconIndex):SetText(floor(tRemain));
-				else
-					VUHDO_getBarIconTimer(aButton, tIconIndex):SetText("");
-				end
-			end
-
-			tStacks = tIconInfo[5];
-			if (sIsStacks and (tStacks or 0) > 1) then
-				VUHDO_getBarIconCounter(aButton, tIconIndex):SetText(tStacks);
-			else
-				VUHDO_getBarIconCounter(aButton, tIconIndex):SetText("");
-			end
-
-			tIconFrame = VUHDO_getBarIconFrame(aButton, tIconIndex);
-
-			if (tIconInfo[2] < 0) then
-				tTimestamp = aNow;
-				VUHDO_getBarIcon(aButton, tIconIndex):SetTexture(tIconInfo[1]);
-				if (sIsName) then
-					VUHDO_getBarIconName(aButton, tIconIndex):SetText(tIconInfo[3]);
-					VUHDO_getBarIconName(aButton, tIconIndex):SetAlpha(1);
-				end
-				tIconFrame:SetScale(0.7 * sScale);
-				tIconFrame:Show();
-
-				if (sIsAnim) then
-					VUHDO_setDebuffAnimation(1.2);
-				end
-
-			else
-				tTimestamp = tIconInfo[2];
-			end
-
-			tAliveTime = aNow - tTimestamp;
-			if (sIsAnim) then
-				if (tAliveTime <= 0.4) then
-					tIconFrame:SetScale((0.7 + (tAliveTime * 2.5)) * sScale);
-				elseif (tAliveTime <= 0.6) then
-					-- Keep size
-				elseif (tAliveTime <= 1.1) then
-					tDelta = (tAliveTime - 0.6) * 2;
-					tIconFrame:SetScale((0.7 + (1 - tDelta)) * sScale);
-				end
-			end
-
-			if (sIsName and tAliveTime > 2) then
-				VUHDO_getBarIconName(aButton, tIconIndex):SetAlpha(0);
+				VUHDO_getBarIconTimer(aButton, anIconIndex):SetText("");
 			end
 		end
 	end
+
+	tShieldPerc = VUHDO_getShieldPerc(aUnit, tName);
+	tStacks = tShieldPerc ~= 0 and tShieldPerc or anIconInfo[5] or 0;
+
+	VUHDO_getBarIconCounter(aButton, anIconIndex):SetText((tCuDeStoConfig["isStacks"] and tStacks > 1) and tStacks or "");
+
+	if anIsInit then
+		VUHDO_getBarIcon(aButton, anIconIndex):SetTexture(anIconInfo[1]);
+		if sIsName then
+			tNameLabel = VUHDO_getBarIconName(aButton, anIconIndex);
+			tNameLabel:SetText(tName);
+			tNameLabel:SetAlpha(1);
+		end
+		VUHDO_getBarIconFrame(aButton, anIconIndex):SetAlpha(1);
+
+		if tIsAnim then VUHDO_setDebuffAnimation(1.2); end
+	end
+
+	if tIsAnim then
+		tButton = VUHDO_getBarIconButton(aButton, anIconIndex);
+		if tAliveTime <= 0.4 then	tButton:SetScale(1 + tAliveTime * 2.5);
+		elseif tAliveTime <= 0.6 then -- Keep size
+		elseif tAliveTime <= 1.1 then tButton:SetScale(3.2 - 2 * tAliveTime);
+		else tButton:SetScale(1);	end
+	else -- Falls Custom Debuff vorher Animation hatte und dieser nicht
+		VUHDO_getBarIconButton(aButton, anIconIndex):SetScale(1);
+	end
+
+	if sIsName and tAliveTime > 2 then
+		VUHDO_getBarIconName(aButton, anIconIndex):SetAlpha(0);
+	end
 end
+
+
 
 --
-local tUnit, tIcon;
-local tAllButtons, tButton;
 local tNow;
-local tCnt;
-function VUHDO_updateAllDebuffIcons()
+function VUHDO_updateAllDebuffIcons(anIsFrequent)
 	tNow = GetTime();
 
-	for tUnit, tIcon in pairs(VUHDO_DEBUFF_ICONS) do
-		tAllButtons = VUHDO_getUnitButtons(tUnit);
-		if (tAllButtons ~= nil) then
-			for _, tButton in pairs(tAllButtons) do
-				VUHDO_animateDebuffIcon(tButton, tIcon, tNow);
-			end
-
-			for tCnt = 1, sMaxIcons do
-				if (tIcon[tCnt] ~= nil and tIcon[tCnt][2] < 0) then
-					tIcon[tCnt][2] = tNow;
+	for tUnit, tAllDebuffInfos in pairs(VUHDO_DEBUFF_ICONS) do
+		for tIndex, tDebuffInfo in pairs(tAllDebuffInfos) do
+			if not anIsFrequent or tDebuffInfo[2] + 1.21 >= tNow then
+				for _, tButton in pairs(VUHDO_getUnitButtonsSafe(tUnit)) do
+					VUHDO_animateDebuffIcon(tButton, tDebuffInfo, tNow, tIndex + 39, false, tUnit);
 				end
 			end
 		end
+
 	end
 end
 
--- 1 = icon, 2 = timestamp, 3 = name, 4 = expiration time, 5 = stacks
-local tCnt;
+
+
+-- 1 = icon, 2 = timestamp, 3 = name, 4 = expiration time, 5 = stacks, 6 = Duration, 7 = Start time
 local tSlot;
 local tOldest;
-function VUHDO_addDebuffIcon(aUnit, anIcon, aName, anExpiry, aStacks, anIsCustomDebuff)
-	sScale = VUHDO_CONFIG["CUSTOM_DEBUFF"].scale;
-	sMaxIcons = VUHDO_CONFIG["CUSTOM_DEBUFF"].max_num;
-
-	if (VUHDO_DEBUFF_ICONS[aUnit] == nil) then
-		VUHDO_DEBUFF_ICONS[aUnit] = {};
+local tTimestamp;
+local tFrame, tIconInfo;
+function VUHDO_addDebuffIcon(aUnit, anIcon, aName, anExpiry, aStacks, aDuration, anIsBuff)
+	if not VUHDO_DEBUFF_ICONS[aUnit] then
+		VUHDO_DEBUFF_ICONS[aUnit] = { };
 	end
 
-	tOldest = GetTime();
+	tOldest = huge;
 	tSlot = 1;
 	for tCnt = 1, sMaxIcons do
-		if (VUHDO_DEBUFF_ICONS[aUnit][tCnt] == nil) then
-			tSlot = tCnt;
-			break
+		if not VUHDO_DEBUFF_ICONS[aUnit][tCnt] then	tSlot = tCnt;	break;
 		else
-			if (VUHDO_DEBUFF_ICONS[aUnit][tCnt][2] > 0 and VUHDO_DEBUFF_ICONS[aUnit][tCnt][2] < tOldest) then
-				tOldest = VUHDO_DEBUFF_ICONS[aUnit][tCnt][2];
+			tTimestamp = VUHDO_DEBUFF_ICONS[aUnit][tCnt][2];
+			if tTimestamp > 0 and tTimestamp < tOldest then
+				tOldest = tTimestamp;
 				tSlot = tCnt;
 			end
 		end
 	end
+	tIconInfo = { anIcon, -1, aName, anExpiry, aStacks, aDuration };
+	VUHDO_DEBUFF_ICONS[aUnit][tSlot] = tIconInfo;
 
-	VUHDO_DEBUFF_ICONS[aUnit][tSlot] = {anIcon, -1, aName, anExpiry, aStacks};
+	for _, tButton in pairs(VUHDO_getUnitButtonsSafe(aUnit)) do
+		VUHDO_animateDebuffIcon(tButton, tIconInfo, GetTime(), tSlot + 39, true, aUnit);
+		tFrame = VUHDO_getBarIconFrame(tButton, tSlot + 39);
+		tFrame["debuffInfo"], tFrame["isBuff"] = aName, anIsBuff;
+	end
+	tIconInfo[2] = GetTime();
+
 	VUHDO_updateHealthBarsFor(aUnit, VUHDO_UPDATE_RANGE);
 end
 
+
+
 --
-local tCnt;
-function VUHDO_updateDebuffIcon(aUnit, anIcon, aName, anExpiry, aStacks)
-	if (VUHDO_DEBUFF_ICONS[aUnit] == nil) then
-		VUHDO_DEBUFF_ICONS[aUnit] = {};
+local tIconInfo;
+function VUHDO_updateDebuffIcon(aUnit, anIcon, aName, anExpiry, aStacks, aDuration)
+	if not VUHDO_DEBUFF_ICONS[aUnit] then
+		VUHDO_DEBUFF_ICONS[aUnit] = { };
 	end
 
 	for tCnt = 1, sMaxIcons do
-		if (VUHDO_DEBUFF_ICONS[aUnit][tCnt] ~= nil and VUHDO_DEBUFF_ICONS[aUnit][tCnt][3] == aName) then
-			VUHDO_DEBUFF_ICONS[aUnit][tCnt] = {anIcon, VUHDO_DEBUFF_ICONS[aUnit][tCnt][2], aName, anExpiry, aStacks};
+		tIconInfo = VUHDO_DEBUFF_ICONS[aUnit][tCnt];
+
+		if tIconInfo and tIconInfo[3] == aName then
+			tIconInfo[4], tIconInfo[5], tIconInfo[6] = anExpiry, aStacks, aDuration;
 		end
 	end
 end
 
+
+
 --
-local tAllButtons2, tCnt2, tButton2;
-local tMaxIcons;
+local tAllButtons2;
+local tFrame;
 function VUHDO_removeDebuffIcon(aUnit, aName)
 	tAllButtons2 = VUHDO_getUnitButtons(aUnit);
-	if (tAllButtons2 == nil) then
-		return;
-	end
+	if not tAllButtons2 then return; end
 
-	tMaxIcons = VUHDO_CONFIG["CUSTOM_DEBUFF"]["max_num"];
-	for tCnt2 = 1, tMaxIcons do
-		if (VUHDO_DEBUFF_ICONS[aUnit][tCnt2] ~= nil and VUHDO_DEBUFF_ICONS[aUnit][tCnt2][3] == aName) then
+	for tCnt2 = 1, sMaxIcons do
+		if (VUHDO_DEBUFF_ICONS[aUnit][tCnt2] or sEmpty)[3] == aName then
 			VUHDO_DEBUFF_ICONS[aUnit][tCnt2][2] = 1; -- ~= -1, lock icon to not be processed by onupdate
 			for _, tButton2 in pairs(tAllButtons2) do
-				VUHDO_getBarIconFrame(tButton2, tCnt2 + 39):Hide();
+				tFrame = VUHDO_getBarIconFrame(tButton2, tCnt2 + 39);
+				if tFrame then
+					tFrame:SetAlpha(0);
+					tFrame["debuffInfo"] = nil;
+				end
 			end
 
+			twipe(VUHDO_DEBUFF_ICONS[aUnit][tCnt2]);
 			VUHDO_DEBUFF_ICONS[aUnit][tCnt2] = nil;
 		end
 	end
 end
 
+
+
 --
-local tAllButtons3, tCnt3, tButton3;
+local tAllButtons3;
+local tFrame;
 function VUHDO_removeAllDebuffIcons(aUnit)
 	tAllButtons3 = VUHDO_getUnitButtons(aUnit);
-	if (tAllButtons3 == nil) then
-		return;
-	end
+	if not tAllButtons3 then return; end
 
 	for _, tButton3 in pairs(tAllButtons3) do
-		for tCnt3 = 1, 5 do
-			VUHDO_getBarIconFrame(tButton3, tCnt3 + 39):Hide();
+		for tCnt3 = 40, 39 + sMaxIcons do
+			tFrame = VUHDO_getBarIconFrame(tButton3, tCnt3);
+			if tFrame then
+				tFrame:SetAlpha(0);
+				tFrame["debuffInfo"] = nil;
+			end
 		end
 	end
 
-	if (VUHDO_DEBUFF_ICONS[aUnit] ~= nil) then
-		twipe(VUHDO_DEBUFF_ICONS[aUnit]);
+	if VUHDO_DEBUFF_ICONS[aUnit] then	twipe(VUHDO_DEBUFF_ICONS[aUnit]); end
+	VUHDO_updateBouquetsForEvent(aUnit, 29);
+end
+
+
+
+--
+local tDebuffInfo;
+local tCurrInfo;
+function VUHDO_getLatestCustomDebuff(aUnit)
+	tDebuffInfo = sEmpty;
+
+	for tCnt = 1, sMaxIcons do
+	  tCurrInfo = (VUHDO_DEBUFF_ICONS[aUnit] or sEmpty)[tCnt];
+		if tCurrInfo and tCurrInfo[2] > (tDebuffInfo[2] or 0) then
+			tDebuffInfo = tCurrInfo;
+		end
 	end
+
+	return tDebuffInfo[1], tDebuffInfo[4], tDebuffInfo[5], tDebuffInfo[6];
 end

@@ -1,6 +1,7 @@
+local _;
 VUHDO_RESET_SIZES = false;
 
-local VUHDO_GLOBAL = getfenv();
+local _G = _G;
 local strfind = strfind;
 local floor = floor;
 local type = type;
@@ -8,48 +9,40 @@ local tonumber = tonumber;
 local pairs = pairs;
 local ipairs = ipairs;
 
-local InCombatLockdown = InCombatLockdown;
 
 
 local VUHDO_ACTIVE_LABEL_COLOR = {
-	["TR"] = 0.6,
-	["TG"] = 0.6,
-	["TB"] = 1,
-	["TO"] = 1,
+	["TR"] = 0.6,	["TG"] = 0.6,	["TB"] = 1,	["TO"] = 1,
 };
 
 
 local VUHDO_NORMAL_LABEL_COLOR = {
-	["TR"] = 0.4,
-	["TG"] = 0.4,
-	["TB"] = 1,
-	["TO"] = 1,
+	["TR"] = 0.4,	["TG"] = 0.4,	["TB"] = 1,	["TO"] = 1,
 };
 
 
 
 local VUHDO_ACTIVE_LABEL_COLOR_DISA = {
-	["TR"] = 0.3,
-	["TG"] = 0.3,
-	["TB"] = 0.7,
-	["TO"] = 1,
+	["TR"] = 0.3,	["TG"] = 0.3,	["TB"] = 0.7,	["TO"] = 1,
 };
 
 
 
 local VUHDO_NORMAL_LABEL_COLOR_DISA = {
-	["TR"] = 0.2,
-	["TG"] = 0.2,
-	["TB"] = 0.6,
-	["TO"] = 1,
+	["TR"] = 0.2,	["TG"] = 0.2,	["TB"] = 0.6,	["TO"] = 1,
 };
 
 
 
 --
 function VUHDO_lnfCheckButtonOnLoad(aCheckButton)
-	if (aCheckButton:GetText() ~= nil) then
-		VUHDO_GLOBAL[aCheckButton:GetName() .. "Label"]:SetText(aCheckButton:GetText());
+	if aCheckButton:GetText() then
+		local tTexts = VUHDO_splitString(aCheckButton:GetText(), "\n");
+		_G[aCheckButton:GetName() .. "Label"]:SetText(tTexts[1]);
+
+		if tTexts[2] and _G[aCheckButton:GetName() .. "Label2"] then
+			_G[aCheckButton:GetName() .. "Label2"]:SetText(tTexts[2]);
+		end
 	end
 end
 
@@ -57,9 +50,9 @@ end
 
 --
 function VUHDO_lnfTabCheckButtonOnLoad(aCheckButton)
-	if (aCheckButton:GetText() ~= nil) then
-		VUHDO_GLOBAL[aCheckButton:GetName() .. "TextureCheckMarkLabel"]:SetText(aCheckButton:GetText());
-		VUHDO_GLOBAL[aCheckButton:GetName() .. "Label"]:SetText(aCheckButton:GetText());
+	if aCheckButton:GetText() then
+		_G[aCheckButton:GetName() .. "TextureCheckMarkLabel"]:SetText(aCheckButton:GetText());
+		_G[aCheckButton:GetName() .. "Label"]:SetText(aCheckButton:GetText());
 	end
 end
 
@@ -67,29 +60,20 @@ end
 
 --
 function VUHDO_lnfCheckButtonClicked(aCheckButton)
-	if (aCheckButton:GetChecked()) then
-		VUHDO_GLOBAL[aCheckButton:GetName() .. "TextureCheckMark"]:Show();
-	else
-		VUHDO_GLOBAL[aCheckButton:GetName() .. "TextureCheckMark"]:Hide();
-	end
+	_G[aCheckButton:GetName() .. "TextureCheckMark"]:SetShown(aCheckButton:GetChecked());
 end
 local VUHDO_lnfCheckButtonClicked = VUHDO_lnfCheckButtonClicked;
 
 
 
 --
-local tButton;
-local tAllButtons = { };
-local tPanel;
 function VUHDO_lnfRadioButtonClicked(aCheckButton)
+	local tButton;
 
-	tPanel = aCheckButton:GetParent();
-	table.wipe(tAllButtons);
-	tAllButtons = { tPanel:GetChildren() };
-
-	for _, tButton in pairs(tAllButtons) do
-		if (tButton:IsObjectType("CheckButton") and strfind(tButton:GetName(), "Radio", 1, true)) then
-			tButton:SetChecked(aCheckButton:GetName() == tButton:GetName());
+	for tCnt = 1, select("#", aCheckButton:GetParent():GetChildren()) do
+		tButton = select(tCnt, aCheckButton:GetParent():GetChildren());
+		if tButton:IsObjectType("CheckButton") and strfind(tButton:GetName(), "Radio", 1, true) then
+			tButton:SetChecked(aCheckButton == tButton);
 			VUHDO_lnfCheckButtonClicked(tButton);
 		end
 	end
@@ -98,17 +82,34 @@ end
 
 
 --
-local tPanel;
-local tAllButtons = { };
-local tButton;
-function VUHDO_lnfTabCheckButtonClicked(aCheckButton)
-	tPanel = aCheckButton:GetParent();
-	table.wipe(tAllButtons);
-	tAllButtons = { tPanel:GetChildren() };
+function VUHDO_lnfTabRadioButtonClicked(aCheckButton)
+	local tButton;
+	VUHDO_lnfRadioButtonClicked(aCheckButton);
 
-	for _, tButton in pairs(tAllButtons) do
-		if (tButton:IsObjectType("CheckButton") and strfind(tButton:GetName(), "Radio", 1, true)) then
-			if (aCheckButton:GetName() == tButton:GetName()) then
+  -- Achtung: Zuerst verstecken dann erst anzeigen, damit OnShow/OnHide in der richtigen Reihenfolge kommt
+	for tCnt = 1, select("#", aCheckButton:GetParent():GetChildren()) do
+		tButton = select(tCnt, aCheckButton:GetParent():GetChildren());
+
+		if tButton:IsObjectType("CheckButton")
+			and strfind(tButton:GetName(), "Radio", 1, true)
+			and tButton["tabPanel"] ~= nil
+			and tButton["tabPanel"] ~= aCheckButton["tabPanel"] then
+				 	_G[tButton["tabPanel"]]:Hide();
+		end
+	end
+
+	_G[aCheckButton["tabPanel"]]:Show();
+end
+
+
+
+--
+function VUHDO_lnfTabCheckButtonClicked(aCheckButton)
+	local tButton;
+	for tCnt = 1, select("#", aCheckButton:GetParent():GetChildren()) do
+		tButton = select(tCnt, aCheckButton:GetParent():GetChildren());
+		if tButton:IsObjectType("CheckButton") and strfind(tButton:GetName(), "Radio", 1, true) then
+			if aCheckButton == tButton then
 				tButton:SetChecked(true);
 				VUHDO_lnfTabCheckButtonOnEnter(tButton);
 			else
@@ -124,36 +125,32 @@ end
 
 
 --
-local tName;
 function VUHDO_lnfCheckButtonOnEnter(aCheckButton)
-	tName = aCheckButton:GetName();
-	VUHDO_GLOBAL[tName .. "TextureActiveSwatch"]:Show();
+	local tName = aCheckButton:GetName();
+	_G[tName .. "TextureActiveSwatch"]:Show();
 
-	if (VUHDO_GLOBAL[tName .. "Label"] ~= nil) then
-		VUHDO_GLOBAL[tName .. "Label"]:SetTextColor(
-			VUHDO_ACTIVE_LABEL_COLOR.TR,
-			VUHDO_ACTIVE_LABEL_COLOR.TG,
-			VUHDO_ACTIVE_LABEL_COLOR.TB,
-			VUHDO_ACTIVE_LABEL_COLOR.TO
-		);
+	if _G[tName .. "Label"] then
+		_G[tName .. "Label"]:SetTextColor(VUHDO_textColor(VUHDO_ACTIVE_LABEL_COLOR));
+	end
+
+	if _G[tName .. "Label2"] then
+		_G[tName .. "Label2"]:SetTextColor(VUHDO_textColor(VUHDO_ACTIVE_LABEL_COLOR));
 	end
 end
 
 
 
 --
-local tName;
 function VUHDO_lnfCheckButtonOnLeave(aCheckButton)
-	tName = aCheckButton:GetName();
-	VUHDO_GLOBAL[tName .. "TextureActiveSwatch"]:Hide();
+	local tName = aCheckButton:GetName();
+	_G[tName .. "TextureActiveSwatch"]:Hide();
 
-	if (VUHDO_GLOBAL[tName .. "Label"] ~= nil) then
-		VUHDO_GLOBAL[tName .. "Label"]:SetTextColor(
-			VUHDO_NORMAL_LABEL_COLOR.TR,
-			VUHDO_NORMAL_LABEL_COLOR.TG,
-			VUHDO_NORMAL_LABEL_COLOR.TB,
-			VUHDO_NORMAL_LABEL_COLOR.TO
-		);
+	if _G[tName .. "Label"] then
+		_G[tName .. "Label"]:SetTextColor(VUHDO_textColor(VUHDO_NORMAL_LABEL_COLOR));
+	end
+
+	if _G[tName .. "Label2"] then
+		_G[tName .. "Label2"]:SetTextColor(VUHDO_textColor(VUHDO_NORMAL_LABEL_COLOR));
 	end
 end
 
@@ -161,38 +158,27 @@ end
 
 --
 function VUHDO_lnfRadioBoxOnEnter(aCheckButton)
-	VUHDO_GLOBAL[aCheckButton:GetName() .. "TextureActiveSwatch"]:Show();
+	_G[aCheckButton:GetName() .. "TextureActiveSwatch"]:Show();
 end
 
 
 
 --
 function VUHDO_lnfRadioBoxOnLeave(aCheckButton)
-	VUHDO_GLOBAL[aCheckButton:GetName() .. "TextureActiveSwatch"]:Hide();
+	_G[aCheckButton:GetName() .. "TextureActiveSwatch"]:Hide();
 end
 
 
 
 --
-local tName;
 function VUHDO_lnfTabCheckButtonOnEnter(aCheckButton)
-	tName = aCheckButton:GetName();
-	VUHDO_GLOBAL[tName .. "TextureActiveSwatch"]:Show();
+	local tName = aCheckButton:GetName();
+	_G[tName .. "TextureActiveSwatch"]:Show();
 
-	if (aCheckButton:GetChecked()) then
-		VUHDO_GLOBAL[tName .. "TextureCheckMarkLabel"]:SetTextColor(
-			VUHDO_ACTIVE_LABEL_COLOR.TR,
-			VUHDO_ACTIVE_LABEL_COLOR.TG,
-			VUHDO_ACTIVE_LABEL_COLOR.TB,
-			VUHDO_ACTIVE_LABEL_COLOR.TO
-		);
+	if aCheckButton:GetChecked() then
+		_G[tName .. "TextureCheckMarkLabel"]:SetTextColor(VUHDO_textColor(VUHDO_ACTIVE_LABEL_COLOR));
 	else
-		VUHDO_GLOBAL[tName .. "Label"]:SetTextColor(
-			VUHDO_ACTIVE_LABEL_COLOR_DISA.TR,
-			VUHDO_ACTIVE_LABEL_COLOR_DISA.TG,
-			VUHDO_ACTIVE_LABEL_COLOR_DISA.TB,
-			VUHDO_ACTIVE_LABEL_COLOR_DISA.TO
-		);
+		_G[tName .. "Label"]:SetTextColor(VUHDO_textColor(VUHDO_ACTIVE_LABEL_COLOR_DISA));
 	end
 end
 
@@ -200,22 +186,13 @@ end
 
 --
 function VUHDO_lnfTabCheckButtonOnLeave(aCheckButton)
-	VUHDO_GLOBAL[tName .. "TextureActiveSwatch"]:Hide();
+	local tName = aCheckButton:GetName();
+	_G[tName .. "TextureActiveSwatch"]:Hide();
 
-	if (aCheckButton:GetChecked()) then
-		VUHDO_GLOBAL[aCheckButton:GetName() .. "TextureCheckMarkLabel"]:SetTextColor(
-			VUHDO_NORMAL_LABEL_COLOR.TR,
-			VUHDO_NORMAL_LABEL_COLOR.TG,
-			VUHDO_NORMAL_LABEL_COLOR.TB,
-			VUHDO_NORMAL_LABEL_COLOR.TO
-		);
+	if aCheckButton:GetChecked() then
+		_G[aCheckButton:GetName() .. "TextureCheckMarkLabel"]:SetTextColor(VUHDO_textColor(VUHDO_NORMAL_LABEL_COLOR));
 	else
-		VUHDO_GLOBAL[aCheckButton:GetName() .. "Label"]:SetTextColor(
-			VUHDO_NORMAL_LABEL_COLOR_DISA.TR,
-			VUHDO_NORMAL_LABEL_COLOR_DISA.TG,
-			VUHDO_NORMAL_LABEL_COLOR_DISA.TB,
-			VUHDO_NORMAL_LABEL_COLOR_DISA.TO
-		);
+		_G[aCheckButton:GetName() .. "Label"]:SetTextColor(VUHDO_textColor(VUHDO_NORMAL_LABEL_COLOR_DISA));
 	end
 end
 
@@ -224,24 +201,14 @@ end
 --
 local tText;
 local tUnit;
-local tLabels;
-local tIdx;
 function VUHDO_lnfSliderOnValueChanged(aSlider)
-	if (VUHDO_GLOBAL[aSlider:GetName() .. "SliderValue"] ~= nil) then
-		tLabels = aSlider["vuhdoValueLabels"];
-		if (tLabels ~= nil) then
-			tIdx = floor((VUHDO_GLOBAL[aSlider:GetName() .. "Slider"]:GetValue() or 0) + 0.5);
-			VUHDO_GLOBAL[aSlider:GetName() .. "SliderValue"]:SetText(tLabels[tIdx] or "");
-			return;
-		end
-
-		tText = "" .. floor((VUHDO_GLOBAL[aSlider:GetName() .. "Slider"]:GetValue() + 0.005) * 100) / 100;
+	if _G[aSlider:GetName() .. "SliderValue"] then
+		tText = "" .. floor((_G[aSlider:GetName() .. "Slider"]:GetValue() + 0.005) * 100) * 0.01;
 		tUnit = aSlider:GetAttribute("unit");
-		if (tUnit ~= nil) then
-			tText = tText .. tUnit;
-		end
 
-		VUHDO_GLOBAL[aSlider:GetName() .. "SliderValue"]:SetText(tText);
+		if not VUHDO_strempty(tUnit) then tText = tText .. tUnit; end
+
+		_G[aSlider:GetName() .. "SliderValue"]:SetText(tText);
 	end
 end
 
@@ -249,11 +216,10 @@ end
 
 --
 function VUHDO_lnfSliderOnLoad(aSlider, aText, aMinValue, aMaxValue, aUnitName, aValueStep)
-	VUHDO_GLOBAL[aSlider:GetName() .. "SliderTitle"]:SetText(aText);
+	_G[aSlider:GetName() .. "SliderTitle"]:SetText(aText);
 	aSlider:SetAttribute("unit", aUnitName);
-	VUHDO_GLOBAL[aSlider:GetName() .. "Slider"]:SetMinMaxValues(aMinValue, aMaxValue);
-
-	VUHDO_GLOBAL[aSlider:GetName() .. "Slider"]:SetValueStep(aValueStep or 1);
+	_G[aSlider:GetName() .. "Slider"]:SetMinMaxValues(aMinValue, aMaxValue);
+	_G[aSlider:GetName() .. "Slider"]:SetValueStep(aValueStep or 1);
 	VUHDO_lnfSliderOnValueChanged(aSlider);
 end
 
@@ -269,9 +235,8 @@ end
 
 
 --
-local tFocus;
 function VUHDO_lnfIsLastComboIten()
-	tFocus = GetMouseFocus();
+	local tFocus = GetMouseFocus();
 	return tFocus ~= nil and tFocus:GetName() == sLastComboItem;
 end
 
@@ -279,7 +244,7 @@ end
 
 --
 function VUHDO_lnfRadioButtonOnShow(aRadioButton)
-	if (aRadioButton:GetChecked()) then
+	if aRadioButton:GetChecked() then
 		VUHDO_lnfRadioButtonClicked(aRadioButton);
 	end
 end
@@ -287,13 +252,16 @@ end
 
 
 --
-local tComboBox;
 function VUHDO_lnfComboItemOnEnter(aComboItem)
+	local tComboBox = aComboItem.parentCombo;
+	if IsMouseButtonDown() and not tComboBox["isMulti"] then
+		VUHDO_lnfComboSetSelectedValue(tComboBox, aComboItem:GetAttribute("value"));
+	end
 	aComboItem:SetBackdropColor(0.8, 0.8, 1, 1);
 
-	tComboBox = aComboItem.parentCombo;
-	if (IsMouseButtonDown() and not tComboBox.isMulti) then
-		VUHDO_lnfComboSetSelectedValue(tComboBox, aComboItem:GetAttribute("value"));
+	if not tComboBox["isMulti"] then
+		_G[aComboItem:GetName() .. "Icon"]:SetScale(2);
+		_G[aComboItem:GetName() .. "Icon"]:SetPoint("RIGHT", aComboItem:GetName(), "RIGHT", -10, 0);
 	end
 end
 
@@ -301,41 +269,63 @@ end
 
 --
 function VUHDO_lnfComboItemOnLeave(aComboItem)
-	if (aComboItem.parentCombo.isScrollable) then
-		aComboItem:SetBackdropColor(0, 0, 0, 0);
-	else
-		aComboItem:SetBackdropColor(1, 1, 1, 1);
+	if aComboItem.parentCombo["isScrollable"] then aComboItem:SetBackdropColor(0, 0, 0, 0);
+	else aComboItem:SetBackdropColor(1, 1, 1, 1); end
+
+	tComboBox = aComboItem.parentCombo;
+	if not tComboBox["isMulti"] then
+		_G[aComboItem:GetName() .. "Icon"]:SetScale(1);
+		_G[aComboItem:GetName() .. "Icon"]:SetPoint("RIGHT", aComboItem:GetName(), "RIGHT", -6, 0);
 	end
 end
 
 
 
 --
-local tComboBox;
-local tSelectPanel;
-function VUHDO_lnfComboButtonClicked(aButton)
-	tComboBox = aButton:GetParent();
-	if (tComboBox.isScrollable) then
-		tSelectPanel = VUHDO_GLOBAL[tComboBox:GetName() .. "ScrollPanel"];
-	else
-		tSelectPanel = VUHDO_GLOBAL[tComboBox:GetName() .. "SelectPanel"];
-	end
+local function VUHDO_hideAllComponentExtensions(aComponent)
+	local tRootPane = aComponent:GetParent():GetParent();
+	local tSubPanel, tComponent;
 
-	if (tSelectPanel:IsShown()) then
-		tSelectPanel:Hide();
-	else
-		tSelectPanel:Show();
+	for tCnt = 1, select("#", tRootPane:GetChildren()) do
+		tSubPanel = select(tCnt, tRootPane:GetChildren());
+		for tCnt2 = 1, select("#", tSubPanel:GetChildren()) do
+			tComponent = select(tCnt2, tSubPanel:GetChildren());
+			if aComponent ~= tComponent then
+				-- 1. Combo-Flyouts
+				if strfind(tComponent:GetName(), "Combo") then
+					tSelectPanel = _G[tComponent:GetName() .. "ScrollPanel"] or _G[tComponent:GetName() .. "SelectPanel"];
+					if tSelectPanel then
+						tSelectPanel:Hide();
+					end
+				end
+
+			end
+		end
 	end
 end
 
 
 
-function VUHDO_lnfComboSelectHide(aComboBox)
-	if (aComboBox.isScrollable) then
-		VUHDO_GLOBAL[aComboBox:GetName() .. "ScrollPanel"]:Hide();
+--
+function VUHDO_lnfComboButtonClicked(aButton)
+	local tComboBox = aButton:GetParent();
+	local tSelectPanel = _G[tComboBox:GetName() .. "ScrollPanel"] or _G[tComboBox:GetName() .. "SelectPanel"];
+
+	if tSelectPanel:IsShown() then
+		tSelectPanel:Hide();
 	else
-		VUHDO_GLOBAL[aComboBox:GetName() .. "SelectPanel"]:Hide();
+		if not tComboBox["prohibitCloseExtensions"] then
+			VUHDO_hideAllComponentExtensions(tComboBox);
+		end
+		tSelectPanel:Show();
 	end
+end
+
+
+--
+function VUHDO_lnfComboSelectHide(aComboBox)
+	if aComboBox["isScrollable"] then _G[aComboBox:GetName() .. "ScrollPanel"]:Hide();
+	else _G[aComboBox:GetName() .. "SelectPanel"]:Hide(); end
 end
 
 
@@ -373,8 +363,8 @@ function VUHDO_setComboModel(aComponent, aModel, anEntryTable, aTitle)
 	aComponent:SetAttribute("combo_table", anEntryTable);
 	aComponent:SetAttribute("title", aTitle);
 
-	if (VUHDO_GLOBAL[aComponent:GetName() .. "EditBox"] ~= nil) then
-		VUHDO_lnfSetModel(VUHDO_GLOBAL[aComponent:GetName() .. "EditBox"], aModel);
+	if _G[aComponent:GetName() .. "EditBox"] then
+		VUHDO_lnfSetModel(_G[aComponent:GetName() .. "EditBox"], aModel);
 	end
 end
 
@@ -382,34 +372,24 @@ end
 
 --
 local VUHDO_lnfOnUpdate = false;
-local tCurrModel;
-local tPanel;
-local tAllComps = { };
-local tComp;
-local tCurrName;
-local tModel;
 local function VUHDO_lnfUpdateAllModelControls(aComponent, aValue)
-	tCurrModel = aComponent:GetAttribute("model");
-	if (VUHDO_lnfOnUpdate or tCurrModel == nil) then
-		return;
-	end
+	local tModel;
+	local tComp;
+	local tCurrModel = aComponent:GetAttribute("model");
 
+	if VUHDO_lnfOnUpdate or not tCurrModel then return; end
 
-	tPanel = aComponent:GetParent();
-	if (tPanel == nil) then
-		return;
-	end
+	local tPanel = aComponent:GetParent();
+	if not tPanel then return; end
 
 	VUHDO_lnfOnUpdate = true;
 
-	table.wipe(tAllComps);
-	tAllComps = { tPanel:GetChildren() };
-	tCurrName = aComponent:GetName();
+	for tCnt = 1, select("#", tPanel:GetChildren()) do
+		tComp = select(tCnt, tPanel:GetChildren());
 
-	for _, tComp in pairs(tAllComps) do
 		tModel = tComp:GetAttribute("model");
-		if (tModel ~= nil and strfind(tCurrModel, tModel , 1, true)  and tCurrName ~= tComp:GetName()) then
-			if (tComp:IsShown()) then
+		if tModel and strfind(tCurrModel, tModel , 1, true) and aComponent ~= tComp then
+			if tComp:IsShown() then
 				tComp:Hide();
 				tComp:Show();
 			end
@@ -426,74 +406,77 @@ local tPanelNum;
 local tTableIndices;
 local tGlobal;
 local tLastField;
-local tCnt;
 local tIndex;
 local tLastIndex;
 local tEnd;
 function VUHDO_lnfUpdateVar(aModel, aValue, aPanelNum)
 	tPanelNum = nil;
 
-	if (aPanelNum == nil) then
-		aPanelNum = DESIGN_MISC_PANEL_NUM;
-	end
+	if not aPanelNum then aPanelNum = DESIGN_MISC_PANEL_NUM; end
 
-	if (VUHDO_isVariablesLoaded() and aModel ~= nil) then
+	if VUHDO_isVariablesLoaded() and aModel then
+
 		tTableIndices = VUHDO_splitString(aModel, ".");
-		tGlobal = VUHDO_GLOBAL[tTableIndices[1]];
+		tGlobal = _G[tTableIndices[1]];
 		tLastField = tGlobal;
 		tEnd = #tTableIndices - 1;
 
 		for tCnt = 2, tEnd do
 			tIndex = tTableIndices[tCnt];
-			if (VUHDO_NUM_TEMPLATE == tIndex) then
+			if VUHDO_NUM_TEMPLATE == tIndex then
 				tIndex = aPanelNum;
 				tPanelNum = aPanelNum;
-			elseif (strfind(tIndex, VUHDO_VAL_TEMPLATE, 1, true)) then
+			elseif strfind(tIndex, VUHDO_VAL_TEMPLATE, 1, true) then
 				tIndex = VUHDO_getNumbersFromString(tIndex, 1)[1];
 			end
 
 			tLastField = tLastField[tIndex];
 		end
 		tLastIndex = tTableIndices[#tTableIndices];
-		if (VUHDO_NUM_TEMPLATE == tLastIndex) then
+		if VUHDO_NUM_TEMPLATE == tLastIndex then
 			tLastIndex = aPanelNum;
 			tPanelNum = aPanelNum;
-		elseif (strfind(tLastIndex, VUHDO_VAL_TEMPLATE, 1, true)) then
+		elseif strfind(tLastIndex, VUHDO_VAL_TEMPLATE, 1, true) then
 			tLastIndex = VUHDO_getNumbersFromString(tLastIndex, 1)[1];
 		end
 
-		if ("table" == type(tLastField)) then
+		if "table" == type(tLastField) then
 			tLastField[tLastIndex] = aValue;
 		else
-			VUHDO_GLOBAL[tTableIndices[1]] = aValue;
+			_G[tTableIndices[1]] = aValue;
 		end
 
-		if (not InCombatLockdown()) then
-			if (VUHDO_RESET_SIZES) then
-				resetSizeCalcCaches();
-			end
-  		if (strfind(aModel, "VUHDO_OPTIONS_SETTINGS.", 1, true) ~= nil) then
-  		elseif (tPanelNum ~= nil) then
-  			if (strfind(aModel, "TOOLTIP", 1, true) ~= nil) then
-  				VUHDO_demoTooltip(aPanelNum);
-  			else
-  				VUHDO_initDynamicPanelModels();
-  				VUHDO_timeRedrawPanel(tPanelNum, 0.3);
-  			end
-  		elseif (strfind(aModel, "_BUFF_", 1, true) ~= nil) then
-  			VUHDO_reloadBuffPanel();
-  		elseif (strfind(aModel, "BLIZZ_UI", 1, true) ~= nil) then
-  			VUHDO_initBlizzFrames();
-  		else
-  			if (strfind(aModel, "VUHDO_CONFIG.", 1, true) ~= nil) then
-  				VUHDO_demoSetupResetUsers();
-  			end
+		if not InCombatLockdown() then
+			if VUHDO_RESET_SIZES then resetSizeCalcCaches(); end
+
+			if strfind(aModel, "VUHDO_OPTIONS_SETTINGS.", 1, true)
+				or strfind(aModel, "INTERNAL_MODEL_", 1, true) then
+
+			elseif tPanelNum then
+				if (strfind(aModel, "TOOLTIP", 1, true) ~= nil) then
+					VUHDO_demoTooltip(aPanelNum);
+				else
+					VUHDO_initDynamicPanelModels();
+					VUHDO_timeRedrawPanel(tPanelNum, 0.3);
+				end
+
+			elseif strfind(aModel, "_BUFF_", 1, true) then
+				VUHDO_reloadBuffPanel();
+
+			elseif strfind(aModel, "BLIZZ_UI", 1, true) then
+				VUHDO_initBlizzFrames();
+
+			else
+				if strfind(aModel, "VUHDO_CONFIG.", 1, true) then
+					VUHDO_demoSetupResetUsers();
+				end
+
 				VUHDO_initDebuffs();
-				VUHDO_customHealthInitBurst(); -- For life left colors
-  			VUHDO_timeReloadUI(0.3, true);
-  		end
+				VUHDO_customHealthInitLocalOverrides(); -- For life left colors
+				VUHDO_timeReloadUI(0.3, true);
+			end
 		end
-		VUHDO_toolboxInitBurst();
+		VUHDO_toolboxInitLocalOverrides();
 	end
 end
 local VUHDO_lnfUpdateVar = VUHDO_lnfUpdateVar;
@@ -504,15 +487,14 @@ local VUHDO_lnfUpdateVar = VUHDO_lnfUpdateVar;
 local tModel, tFunction;
 function VUHDO_lnfUpdateVarFromModel(aComponent, aValue, aPanelNum)
 	tModel = aComponent:GetAttribute("model");
-	if (tModel == nil) then
-		return;
-	end
+	if not tModel then return; end
 
 	VUHDO_lnfUpdateVar(tModel, aValue, aPanelNum);
 	VUHDO_lnfUpdateAllModelControls(aComponent, aValue);
+	VUHDO_lnfUpdateComponentsByConstraints(aComponent);
 
 	tFunction = aComponent:GetAttribute("custom_function_post");
-	if (tFunction ~= nil) then
+	if tFunction then
 		tIsInCustomFunction = true;
 		tFunction(aComponent:GetParent(), aValue);
 		tIsInCustomFunction = false;
@@ -526,33 +508,36 @@ local VUHDO_lnfUpdateVarFromModel = VUHDO_lnfUpdateVarFromModel;
 local tTableIndices;
 local tGlobal;
 local tLastField;
-local tCnt;
 local tIndex;
 local tLastIndex;
 function VUHDO_lnfGetValueFrom(aModel)
-	if (VUHDO_isVariablesLoaded() and aModel ~= nil) then
+	if VUHDO_isVariablesLoaded() and aModel then
 		tTableIndices = VUHDO_splitString(aModel, ".");
-		tGlobal = VUHDO_GLOBAL[tTableIndices[1]];
+		tGlobal = _G[tTableIndices[1]];
 		tLastField = tGlobal;
 
 		for tCnt = 2, #tTableIndices - 1 do
 			tIndex = tTableIndices[tCnt];
-			if (VUHDO_NUM_TEMPLATE == tIndex) then
+
+			if VUHDO_NUM_TEMPLATE == tIndex then
 				tIndex = DESIGN_MISC_PANEL_NUM;
-			elseif (strfind(tIndex, VUHDO_VAL_TEMPLATE, 1, true)) then
+
+			elseif strfind(tIndex, VUHDO_VAL_TEMPLATE, 1, true) then
 				tIndex = VUHDO_getNumbersFromString(tIndex, 1)[1];
 			end
+
 			tLastField = tLastField[tIndex];
 		end
 
 		tLastIndex = tTableIndices[#tTableIndices];
-		if (VUHDO_NUM_TEMPLATE == tLastIndex) then
+		if VUHDO_NUM_TEMPLATE == tLastIndex then
 			tLastIndex = DESIGN_MISC_PANEL_NUM;
-		elseif (strfind(tLastIndex, VUHDO_VAL_TEMPLATE, 1, true)) then
+
+		elseif strfind(tLastIndex, VUHDO_VAL_TEMPLATE, 1, true) then
 			tLastIndex = VUHDO_getNumbersFromString(tLastIndex, 1)[1];
 		end
 
-		if (type(tLastField) == "table") then
+		if type(tLastField) == "table" then
 			return tLastField[tLastIndex];
 		else
 			return tLastField;
@@ -567,6 +552,7 @@ local VUHDO_lnfGetValueFrom = VUHDO_lnfGetValueFrom;
 
 --
 function VUHDO_lnfGetValueFromModel(aComponent)
+	VUHDO_lnfUpdateComponentsByConstraints(aComponent);
 	return VUHDO_lnfGetValueFrom(aComponent:GetAttribute("model"));
 end
 local VUHDO_lnfGetValueFromModel = VUHDO_lnfGetValueFromModel;
@@ -580,18 +566,17 @@ local tModel;
 function VUHDO_lnfSliderUpdateModel(aSlider)
 	tValue = tonumber(aSlider:GetValue());
 	tModel = aSlider:GetParent():GetAttribute("model");
-	if (tModel ~= nil and strfind(tModel, "barTexture", 1, true)) then
-		if (VUHDO_STATUS_BARS[tValue] ~= nil) then
+	if tModel and strfind(tModel, "barTexture", 1, true) then
+		if VUHDO_STATUS_BARS[tValue] then
 			tValue = VUHDO_STATUS_BARS[tValue][1];
 		end
 	end
 
-	if (tModel ~= nil and strfind(tModel, "SOUND", 1, true)) then
-		if (VUHDO_SOUNDS[tValue] ~= nil) then
-			tValue = VUHDO_SOUNDS[tValue][1];
-			PlaySoundFile(tValue);
-		end
-	end
+
+	--[[if tModel and strfind(tModel, "SOUND", 1, true) and VUHDO_SOUNDS[tValue] then
+		tValue = VUHDO_SOUNDS[tValue][1];
+		if tValue then PlaySoundFile(tValue); end
+	end]]
 
 	VUHDO_lnfUpdateVarFromModel(aSlider:GetParent(), tValue);
 end
@@ -601,31 +586,30 @@ end
 --
 local tValue;
 local tModel;
-local tIndex, tInfo;
 function VUHDO_lnfSliderInitFromModel(aSlider)
 	tValue = VUHDO_lnfGetValueFromModel(aSlider:GetParent());
 	tModel = aSlider:GetParent():GetAttribute("model");
 
-	if (tModel ~= nil and strfind(tModel, "barTexture", 1, true)) then
+	if tModel and strfind(tModel, "barTexture", 1, true) then
 		local tIndex, tInfo;
 		for tIndex, tInfo in pairs(VUHDO_STATUS_BARS) do
-			if (tInfo[1] == tValue) then
+			if tInfo[1] == tValue then
 				tValue = tIndex;
 				break;
 			end
 		end
 	end
 
-	if (tModel ~= nil and strfind(tModel, "SOUND", 1, true)) then
+	if tModel and strfind(tModel, "SOUND", 1, true) then
 		for tIndex, tInfo in pairs(VUHDO_SOUNDS) do
-			if (tInfo[1] == tValue) then
+			if tInfo[1] == tValue then
 				tValue = tIndex;
 				break;
 			end
 		end
 	end
 
-	if (tValue ~= nil and tonumber(tValue) ~= nil) then
+	if tValue and tonumber(tValue) then
 		aSlider:SetValue(tonumber(tValue));
 	end
 end
@@ -634,17 +618,33 @@ end
 
 -- Check Button
 --
-local tIsChecked;
 function VUHDO_lnfCheckButtonUpdateModel(aCheckButton)
-	tIsChecked = aCheckButton:GetChecked();
-	if (tIsChecked == nil or tIsChecked == 0) then
+	local tIsChecked = aCheckButton:GetChecked();
+
+	if tIsChecked == nil or tIsChecked == 0 then
 		tIsChecked = false;
-	elseif(tIsChecked == 1) then
+
+	elseif tIsChecked == 1 then
 		tIsChecked = true;
 	end
+
 	VUHDO_lnfUpdateVarFromModel(aCheckButton, tIsChecked);
 end
 
+
+
+--
+function VUHDO_lnfInverseCheckButtonUpdateModel(aCheckButton)
+	local tIsChecked = aCheckButton:GetChecked();
+
+	if tIsChecked == nil or tIsChecked == 0 then
+		tIsChecked = false;
+
+	elseif tIsChecked == 1 then
+		tIsChecked = true;
+	end
+	VUHDO_lnfUpdateVarFromModel(aCheckButton, not tIsChecked);
+end
 
 
 --
@@ -656,11 +656,66 @@ end
 
 
 
+--
+function VUHDO_lnfInverseCheckButtonInitFromModel(aCheckButton)
+	aCheckButton:SetChecked(not VUHDO_lnfGetValueFromModel(aCheckButton));
+	VUHDO_lnfCheckButtonClicked(aCheckButton);
+	VUHDO_lnfCheckButtonOnLoad(aCheckButton);
+end
+
+
+
+--
+local function VUHDO_triStateSetSelected(aCheckButton)
+	local tValue = VUHDO_lnfGetValueFromModel(aCheckButton);
+	local tTexture = _G[aCheckButton:GetName() .. "TextureCheckMark"];
+	local tLabel = _G[aCheckButton:GetName() .. "Label2"];
+
+	tTexture:ClearAllPoints();
+
+	if 3 == tValue then
+		tTexture:SetPoint("BOTTOMLEFT", aCheckButton:GetName(), "BOTTOMLEFT", 5, 0);
+		_G[tTexture:GetName() .. "Texture"]:SetVertexColor(1, 0.4, 0.4, 1);
+		tLabel:SetTextColor(0.6, 0, 0, 1);
+
+	elseif 2 == tValue then
+		tTexture:SetPoint("LEFT", aCheckButton:GetName(), "LEFT", 5, 0);
+		_G[tTexture:GetName() .. "Texture"]:SetVertexColor(1, 1, 0.4, 1);
+		tLabel:SetTextColor(0, 0, 0.6, 1);
+
+	else
+		tTexture:SetPoint("TOPLEFT", aCheckButton:GetName(), "TOPLEFT", 5, 0);
+		_G[tTexture:GetName() .. "Texture"]:SetVertexColor(0.4, 1, 0.4, 1);
+		tLabel:SetTextColor(0, 0.6, 0, 1);
+	end
+
+	tLabel:SetText(aCheckButton:GetAttribute("radio_value")[tValue]);
+end
+
+
+
+--
+function VUHDO_lnfTriStateCheckButtonUpdateModel(aCheckButton)
+	local tValue = VUHDO_lnfGetValueFromModel(aCheckButton);
+	tValue = (tValue % 3) + 1;
+	VUHDO_lnfUpdateVarFromModel(aCheckButton, tValue);
+	VUHDO_triStateSetSelected(aCheckButton);
+end
+
+
+
+--
+function VUHDO_lnfTriStateCheckButtonInitFromModel(aCheckButton)
+	VUHDO_lnfCheckButtonOnLoad(aCheckButton);
+	VUHDO_triStateSetSelected(aCheckButton);
+end
+
+
+
 -- Radio Button
 --
 function VUHDO_lnfRadioButtonUpdateModel(aRadioButton)
-	local tValue = aRadioButton:GetAttribute("radio_value");
-	VUHDO_lnfUpdateVarFromModel(aRadioButton, tValue);
+	VUHDO_lnfUpdateVarFromModel(aRadioButton, aRadioButton:GetAttribute("radio_value"));
 end
 
 
@@ -669,14 +724,13 @@ end
 local tRadioValue;
 local tModelValue;
 function VUHDO_lnfRadioButtonInitFromModel(aRadioButton)
-	if (aRadioButton:GetAttribute("model") == nil) then
-		return;
-	end
+	if not aRadioButton:GetAttribute("model") then return; end
+
 	tRadioValue = aRadioButton:GetAttribute("radio_value");
 	tModelValue = VUHDO_lnfGetValueFromModel(aRadioButton);
-	if (tModelValue == nil) then
-		tModelValue = false;
-	end
+
+	if tModelValue == nil then tModelValue = false; end
+
 	aRadioButton:SetChecked(tModelValue == tRadioValue);
 	VUHDO_lnfRadioButtonOnShow(aRadioButton);
 	VUHDO_lnfCheckButtonOnLoad(aRadioButton);
@@ -687,13 +741,13 @@ end
 -- Edit Box
 --
 local tTable;
-local tValues;
 local tFunction;
 function VUHDO_lnfEditBoxUpdateModel(anEditBox)
 	tTable = anEditBox:GetParent():GetAttribute("combo_table");
-	if (tTable ~= nil) then
+
+	if tTable then
 		for _, tValues in pairs(tTable) do
-			if (tValues[2] == anEditBox:GetText()) then
+			if tValues[2] == anEditBox:GetText() then
 				VUHDO_lnfUpdateVarFromModel(anEditBox, tValues[1]);
 				return;
 			end
@@ -701,7 +755,7 @@ function VUHDO_lnfEditBoxUpdateModel(anEditBox)
 	end
 
 	tFunction = anEditBox:GetParent():GetAttribute("custom_function");
-	if (tFunction ~= nil and anEditBox:GetParent():GetAttribute("derive_custom")) then
+	if tFunction and anEditBox:GetParent():GetAttribute("derive_custom") then
 		tIsInCustomFunction = true;
 		tFunction(anEditBox:GetParent(), anEditBox:GetText());
 		tIsInCustomFunction = false;
@@ -710,7 +764,7 @@ function VUHDO_lnfEditBoxUpdateModel(anEditBox)
 	VUHDO_lnfUpdateVarFromModel(anEditBox, anEditBox:GetText());
 
 	tFunction = anEditBox:GetParent():GetAttribute("custom_function_post");
-	if (tFunction ~= nil and anEditBox:GetParent():GetAttribute("derive_custom")) then
+	if tFunction and anEditBox:GetParent():GetAttribute("derive_custom") then
 		tIsInCustomFunction = true;
 		tFunction(anEditBox:GetParent(), anEditBox:GetText());
 		tIsInCustomFunction = false;
@@ -721,15 +775,8 @@ end
 
 
 --
-local tText;
 function VUHDO_lnfEditBoxInitFromModel(anEditBox)
-	tText = VUHDO_lnfGetValueFromModel(anEditBox);
-
-	if (tText == nil) then
-		tText = "";
-	end
-
-	anEditBox:SetText(tText);
+	anEditBox:SetText(VUHDO_lnfGetValueFromModel(anEditBox) or "");
 end
 
 
@@ -743,91 +790,92 @@ local VUHDO_COMBO_ITEMS_PER_COL;
 
 local tTable;
 local tItemName;
-local tIndex, tCnt, tCnt2, tInfo;
+local tCnt;
 local tItemPanel;
 local tDropdownBox, tItemContainer;
 local tXIdx;
 local tYIdx;
 local tMaxY;
-local tHeight
+local tHeight;
+local tSpellId;
 function VUHDO_lnfComboInitItems(aComboBox)
 	tTable = aComboBox:GetAttribute("combo_table");
 
-	if (tTable == nil) then
-		return;
-	end
+	if not tTable then return; end
 
 	tXIdx = 0;
 	tYIdx = 0;
 	tMaxY = 0;
 
-	if (aComboBox.isScrollable) then
-		tDropdownBox = VUHDO_GLOBAL[aComboBox:GetName() .. "ScrollPanel"];
-		tItemContainer = VUHDO_GLOBAL[aComboBox:GetName() .. "ScrollPanelSelectPanel"];
+	if aComboBox["isScrollable"] then
+		tDropdownBox = _G[aComboBox:GetName() .. "ScrollPanel"];
+		tItemContainer = _G[aComboBox:GetName() .. "ScrollPanelSelectPanel"];
 	else
-		tDropdownBox = VUHDO_GLOBAL[aComboBox:GetName() .. "SelectPanel"];
-		tItemContainer = VUHDO_GLOBAL[aComboBox:GetName() .. "SelectPanel"];
+		tDropdownBox = _G[aComboBox:GetName() .. "SelectPanel"];
+		tItemContainer = _G[aComboBox:GetName() .. "SelectPanel"];
 	end
 
 	tCnt = 1;
 	for tIndex, tInfo in ipairs(tTable) do
-		if (aComboBox.isScrollable) then
+		if aComboBox["isScrollable"] then
 			tItemName = aComboBox:GetName() .. "ScrollPanelSelectPanelItem" .. tIndex;
 		else
 			tItemName = aComboBox:GetName() .. "SelectPanelItem" .. tIndex;
 		end
 
-		if (VUHDO_GLOBAL[tItemName] == nil) then
+		if not _G[tItemName] then
 			tItemPanel = CreateFrame("Frame", tItemName, tItemContainer, "VuhdoComboItemTemplate");
-			if (aComboBox.isMulti) then
-				VUHDO_GLOBAL[tItemName .. "CheckTextureTexture"]:SetTexture("Interface\\AddOns\\VuhDoOptions\\Images\\icon_check");
+			if aComboBox["isMulti"] then
+				_G[tItemName .. "CheckTextureTexture"]:SetTexture("Interface\\AddOns\\VuhDoOptions\\Images\\icon_check");
 			else
-				VUHDO_GLOBAL[tItemName .. "CheckTextureTexture"]:SetTexture("Interface\\AddOns\\VuhDo\\Images\\icon_red");
+				_G[tItemName .. "CheckTextureTexture"]:SetTexture("Interface\\AddOns\\VuhDo\\Images\\icon_red");
 			end
 
-			tItemPanel.parentCombo = aComboBox;
-			tItemPanel.dropwdownBox = tDropdownBox;
+			tItemPanel["parentCombo"] = aComboBox;
+			tItemPanel["dropwdownBox"] = tDropdownBox;
 		else
-			tItemPanel = VUHDO_GLOBAL[tItemName];
+			tItemPanel = _G[tItemName];
 		end
 
 		tItemPanel:ClearAllPoints();
-    if (type(tInfo[2]) == "string") then
-		  VUHDO_GLOBAL[tItemPanel:GetName() .. "LabelLabel"]:SetText(tInfo[2]);
-		  VUHDO_GLOBAL[tItemPanel:GetName() .. "Icon"]:Hide();
-      VUHDO_COMBO_ITEM_HEIGHT = 16;
-      VUHDO_COMBO_ITEM_WIDTH = 160;
-      VUHDO_COMBO_ITEMS_PER_COL = 25;
+		if (type(tInfo[2]) == "string") then
+			tSpellId = VUHDO_getNumbersFromString(tInfo[2], 1)[1];
+			if tSpellId then tSpellId = tostring(tSpellId); end
+
+			_G[tItemPanel:GetName() .. "IconTexture"]:SetTexture(VUHDO_getGlobalIcon(tSpellId or tInfo[2]));
+			_G[tItemPanel:GetName() .. "IconTexture"]:SetTexCoord(0, 1, 0, 1);
+			_G[tItemPanel:GetName() .. "LabelLabel"]:SetText(tInfo[2]);
+			VUHDO_COMBO_ITEM_HEIGHT = 16;
+			VUHDO_COMBO_ITEM_WIDTH = 220;
+			VUHDO_COMBO_ITEMS_PER_COL = 25;
 		else
-		  VUHDO_GLOBAL[tItemPanel:GetName() .. "IconTexture"]:SetTexture(VUHDO_GLOBAL[tInfo[2]:GetName() .. "I"]:GetTexture());
-		  VUHDO_GLOBAL[tItemPanel:GetName() .. "IconTexture"]:SetTexCoord(VUHDO_GLOBAL[tInfo[2]:GetName() .. "I"]:GetTexCoord());
-		  VUHDO_GLOBAL[tItemPanel:GetName() .. "Icon"]:SetWidth(30);
-		  VUHDO_GLOBAL[tItemPanel:GetName() .. "Icon"]:SetHeight(30);
-		  VUHDO_GLOBAL[tItemPanel:GetName() .. "Icon"]:Show();
-      VUHDO_COMBO_ITEM_HEIGHT = 34;
-      VUHDO_COMBO_ITEM_WIDTH = 50;
-      VUHDO_COMBO_ITEMS_PER_COL = 3;
+			_G[tItemPanel:GetName() .. "IconTexture"]:SetTexture(_G[tInfo[2]:GetName() .. "I"]:GetTexture());
+			_G[tItemPanel:GetName() .. "IconTexture"]:SetTexCoord(_G[tInfo[2]:GetName() .. "I"]:GetTexCoord());
+			_G[tItemPanel:GetName() .. "Icon"]:SetWidth(30);
+			_G[tItemPanel:GetName() .. "Icon"]:SetHeight(30);
+			VUHDO_COMBO_ITEM_HEIGHT = 34;
+			VUHDO_COMBO_ITEM_WIDTH = 50;
+			VUHDO_COMBO_ITEMS_PER_COL = 3;
 		end
 
 		tItemPanel:SetPoint("TOPLEFT", tItemContainer:GetName(), "TOPLEFT", 3 + tXIdx * VUHDO_COMBO_ITEM_WIDTH, - (3 + tYIdx * VUHDO_COMBO_ITEM_HEIGHT));
-    tItemPanel:SetWidth(VUHDO_COMBO_ITEM_WIDTH);
-    tItemPanel:SetHeight(VUHDO_COMBO_ITEM_HEIGHT);
+		tItemPanel:SetWidth(VUHDO_COMBO_ITEM_WIDTH);
+		tItemPanel:SetHeight(VUHDO_COMBO_ITEM_HEIGHT);
 		tItemPanel:Show();
 		tItemPanel:SetAttribute("value", tInfo[1]);
 		if (aComboBox.isScrollable) then
 			tItemPanel:SetBackdropColor(0, 0, 0, 0);
 		end
+
 		tCnt = tCnt + 1;
-		if (tCnt > VUHDO_COMBO_MAX_ENTRIES and not aComboBox.isScrollable) then
+		if tCnt > VUHDO_COMBO_MAX_ENTRIES and not aComboBox["isScrollable"] then
 			break;
 		end
 
 		tYIdx = tYIdx + 1;
-		if (tYIdx > tMaxY) then
-			tMaxY = tYIdx;
-		end
+		if tYIdx > tMaxY then tMaxY = tYIdx; end
 
-		if (tYIdx > VUHDO_COMBO_ITEMS_PER_COL and not aComboBox.isScrollable) then
+		if tYIdx > VUHDO_COMBO_ITEMS_PER_COL and not aComboBox["isScrollable"] then
 			tYIdx = 0;
 			tXIdx = tXIdx + 1;
 		end
@@ -838,33 +886,27 @@ function VUHDO_lnfComboInitItems(aComboBox)
 	end
 
 	for tCnt2 = tCnt, VUHDO_COMBO_MAX_ENTRIES do
-		if (aComboBox.isScrollable) then
+		if aComboBox["isScrollable"] then
 			tItemName = aComboBox:GetName() .. "ScrollPanelSelectPanelItem" .. tCnt2;
 		else
 			tItemName = aComboBox:GetName() .. "SelectPanelItem" .. tCnt2;
 		end
 
-		if (VUHDO_GLOBAL[tItemName] ~= nil) then
-			VUHDO_GLOBAL[tItemName]:Hide();
-		else
-			break;
-		end
+		if _G[tItemName] then _G[tItemName]:Hide();
+		else break; end
 	end
 
-	if (tMaxY == 0)  then
-		tMaxY = 1;
-	end
+	if tMaxY == 0 then tMaxY = 1; end
 
 	tDropdownBox:SetWidth((tXIdx + 1) * VUHDO_COMBO_ITEM_WIDTH + 6);
 	tItemContainer:SetHeight(tMaxY * VUHDO_COMBO_ITEM_HEIGHT + 6);
 
-	if (aComboBox.isScrollable) then
+	if aComboBox["isScrollable"] then
 		tItemContainer:SetWidth(10); -- Doesn't matter
 
 		tHeight = tMaxY * VUHDO_COMBO_ITEM_HEIGHT + 6;
-		if (tHeight > 300) then
-			tHeight = 300;
-		end
+		if tHeight > 300 then tHeight = 300; end
+
 		tDropdownBox:SetHeight(tHeight);
 		tItemContainer:SetBackdropColor(0, 0, 0, 0);
 	end
@@ -873,7 +915,6 @@ end
 
 
 --
-local tIndex, tInfo;
 local tTexture;
 local tTable;
 local tFunction;
@@ -881,52 +922,45 @@ local tArrayModel;
 local tIsInCustomFunction = false;
 function VUHDO_lnfComboSetSelectedValue(aComboBox, aValue, anIsEditBox)
 	tTable = aComboBox:GetAttribute("combo_table");
-	if (tTable == nil) then
-		return;
-	end
-	if (aComboBox.isMulti) then
+	if not tTable then return; end
+
+	if aComboBox["isMulti"] then
 		tArrayModel = VUHDO_lnfGetValueFromModel(aComboBox);
 
-		if (aValue ~= nil) then
-			if (tArrayModel[aValue]) then
-				tArrayModel[aValue] = nil;
-			else
-				tArrayModel[aValue] = true;
-			end
+		if aValue then
+			if tArrayModel[aValue] then tArrayModel[aValue] = nil;
+			else tArrayModel[aValue] = true; end
 		end
 	else
 		tArrayModel = nil;
 	end
 
-	if (tArrayModel == nil and VUHDO_GLOBAL[aComboBox:GetName() .. "EditBox"] ~= nil and aValue ~= nil and not anIsEditBox) then
-		VUHDO_GLOBAL[aComboBox:GetName() .. "EditBox"]:SetText(aValue);
+	if not tArrayModel and _G[aComboBox:GetName() .. "EditBox"] ~= nil and aValue ~= nil and not anIsEditBox then
+		_G[aComboBox:GetName() .. "EditBox"]:SetText(aValue);
 	end
 
-	if (VUHDO_GLOBAL[aComboBox:GetName() .. "EditBox"] == nil) then
-		VUHDO_GLOBAL[aComboBox:GetName() .. "Text"]:SetText(VUHDO_I18N_SELECT);
+	if not _G[aComboBox:GetName() .. "EditBox"] then
+		_G[aComboBox:GetName() .. "Text"]:SetText(VUHDO_I18N_SELECT);
 	end
 
 	for tIndex, tInfo in ipairs(tTable) do
 		if (aComboBox.isScrollable) then
-			tTexture = VUHDO_GLOBAL[aComboBox:GetName() .. "ScrollPanelSelectPanelItem" .. tIndex .. "CheckTexture"];
-	  elseif (tIndex > 100) then
-	    break;
+			tTexture = _G[aComboBox:GetName() .. "ScrollPanelSelectPanelItem" .. tIndex .. "CheckTexture"];
+		elseif (tIndex > 100) then
+			break;
 		else
-			tTexture = VUHDO_GLOBAL[aComboBox:GetName() .. "SelectPanelItem" .. tIndex .. "CheckTexture"];
+			tTexture = _G[aComboBox:GetName() .. "SelectPanelItem" .. tIndex .. "CheckTexture"];
 		end
 
-		if (tArrayModel ~= nil) then
-			if (tArrayModel[tInfo[1]]) then
-				tTexture:Show();
-			else
-				tTexture:Hide();
-			end
+		if tArrayModel then
+			if tArrayModel[tInfo[1]] then tTexture:Show();
+			else tTexture:Hide(); end
 		else
-			if (aValue == tInfo[1]) then
-				if (VUHDO_GLOBAL[aComboBox:GetName() .. "EditBox"] ~= nil) then
-					VUHDO_GLOBAL[aComboBox:GetName() .. "EditBox"]:SetText(tInfo[2]);
+			if aValue == tInfo[1] then
+				if _G[aComboBox:GetName() .. "EditBox"] then
+					_G[aComboBox:GetName() .. "EditBox"]:SetText(tInfo[2]);
 				else
-					VUHDO_GLOBAL[aComboBox:GetName() .. "Text"]:SetText(tInfo[2]);
+					_G[aComboBox:GetName() .. "Text"]:SetText(tInfo[2]);
 				end
 				tTexture:Show();
 			else
@@ -935,30 +969,20 @@ function VUHDO_lnfComboSetSelectedValue(aComboBox, aValue, anIsEditBox)
 		end
 	end
 
-	if (tIsInCustomFunction) then
-		return;
-	end
+	if tIsInCustomFunction then return; end
 
 	tFunction = aComboBox:GetAttribute("custom_function");
-	if (tFunction ~= nil) then
+	if tFunction then
 		tIsInCustomFunction = true;
 		tFunction(aComboBox, aValue, tArrayModel);
 		tIsInCustomFunction = false;
 	end
 
-	if (tArrayModel ~= nil) then
+	if tArrayModel then
 		VUHDO_lnfUpdateVarFromModel(aComboBox, tArrayModel, nil);
 	else
 		VUHDO_lnfUpdateVarFromModel(aComboBox, aValue, nil);
 	end
-
-
---	tFunction = aComboBox:GetAttribute("custom_function_post");
---	if (tFunction ~= nil) then
---		tIsInCustomFunction = true;
---		tFunction();
---		tIsInCustomFunction = false;
---	end
 end
 
 
@@ -967,23 +991,19 @@ end
 local tValue;
 local tTitle;
 function VUHDO_lnfComboBoxInitFromModel(aComboBox)
-	aComboBox.isScrollable = VUHDO_GLOBAL[aComboBox:GetName() .. "ScrollPanel"] ~= nil;
+	aComboBox.isScrollable = _G[aComboBox:GetName() .. "ScrollPanel"] ~= nil;
 
-	if (aComboBox:GetAttribute("model") == nil) then
-		return;
-	end
+	if not aComboBox:GetAttribute("model") then return; end
 
 	tValue = VUHDO_lnfGetValueFromModel(aComboBox);
-	aComboBox.isMulti = "table" == type(tValue);
+	aComboBox["isMulti"] = "table" == type(tValue);
 	VUHDO_lnfComboInitItems(aComboBox);
 
 	tTitle = aComboBox:GetAttribute("title");
-	if (tTitle ~= nil) then
-		VUHDO_GLOBAL[aComboBox:GetName() .. "Text"]:SetText(tTitle);
-	end
+	if tTitle then _G[aComboBox:GetName() .. "Text"]:SetText(tTitle); end
 
 
-	if (aComboBox.isMulti) then
+	if aComboBox["isMulti"] then
 		VUHDO_lnfComboSetSelectedValue(aComboBox, nil);
 	else
 		VUHDO_lnfComboSetSelectedValue(aComboBox, tValue);
@@ -999,37 +1019,35 @@ local tFont;
 function VUHDO_lnfColorSwatchInitFromModel(aColorSwatch)
 	tValue = VUHDO_lnfGetValueFromModel(aColorSwatch);
 
-	if (tValue == nil) then
-		return;
-	end
+	if not tValue then return; end
 
-	if (tValue.R ~= nil and tValue.useBackground) then
-		VUHDO_GLOBAL[aColorSwatch:GetName() .. "Texture"]:SetVertexColor(tValue.R, tValue.G, tValue.B);
+	if tValue.R and tValue.useBackground then
+		_G[aColorSwatch:GetName() .. "Texture"]:SetVertexColor(tValue["R"], tValue["G"], tValue["B"]);
 	else
-		VUHDO_GLOBAL[aColorSwatch:GetName() .. "Texture"]:SetVertexColor(1, 1, 1);
+		_G[aColorSwatch:GetName() .. "Texture"]:SetVertexColor(1, 1, 1);
 	end
 
-	if (tValue.O ~= nil and tValue.useOpacity) then
-		VUHDO_GLOBAL[aColorSwatch:GetName() .. "Texture"]:SetAlpha(tValue.O);
+	if tValue.O and tValue.useOpacity then
+		_G[aColorSwatch:GetName() .. "Texture"]:SetAlpha(tValue["O"]);
 	else
-		VUHDO_GLOBAL[aColorSwatch:GetName() .. "Texture"]:SetAlpha(1);
+		_G[aColorSwatch:GetName() .. "Texture"]:SetAlpha(1);
 	end
 
-	if (tValue.TR ~= nil and tValue.useText) then
-		VUHDO_GLOBAL[aColorSwatch:GetName() .. "TitleString"]:SetTextColor(tValue.TR, tValue.TG, tValue.TB);
+	if tValue.TR and tValue.useText then
+		_G[aColorSwatch:GetName() .. "TitleString"]:SetTextColor(tValue["TR"], tValue["TG"], tValue["TB"]);
 	else
-		VUHDO_GLOBAL[aColorSwatch:GetName() .. "TitleString"]:SetTextColor(1, 1, 1);
+		_G[aColorSwatch:GetName() .. "TitleString"]:SetTextColor(1, 1, 1);
 	end
 
-	if (tValue.TO ~= nil and tValue.useOpacity) then
-		VUHDO_GLOBAL[aColorSwatch:GetName() .. "TitleString"]:SetAlpha(tValue.TO);
+	if tValue.TO and tValue.useOpacity then
+		_G[aColorSwatch:GetName() .. "TitleString"]:SetAlpha(tValue["TO"]);
 	else
-		VUHDO_GLOBAL[aColorSwatch:GetName() .. "TitleString"]:SetAlpha(1);
+		_G[aColorSwatch:GetName() .. "TitleString"]:SetAlpha(1);
 	end
 
-	if (tValue.textSize ~= nil and tValue.font ~= nil) then
-		local tFont = VUHDO_getFont(tValue.font);
-		VUHDO_GLOBAL[aColorSwatch:GetName() .. "TitleString"]:SetFont(tFont, tValue.textSize);
+	if tValue.textSize and tValue.font then
+		local tFont = VUHDO_getFont(tValue["font"]);
+		_G[aColorSwatch:GetName() .. "TitleString"]:SetFont(tFont, tValue["textSize"]);
 	end
 end
 
@@ -1041,10 +1059,10 @@ local tStatusFile;
 function VUHDO_lnfTextureSwatchInitFromModel(aTexture)
 	tValue = VUHDO_lnfGetValueFromModel(aTexture);
 
-	if (tValue ~= nil) then
+	if tValue then
 		tStatusFile = VUHDO_LibSharedMedia:Fetch('statusbar', tValue);
-		if (tStatusFile ~= nil) then
-			VUHDO_GLOBAL[aTexture:GetName() .. "Texture"]:SetTexture(tStatusFile);
+		if tStatusFile then
+			_G[aTexture:GetName() .. "Texture"]:SetTexture(tStatusFile);
 		end
 	end
 end
@@ -1053,7 +1071,7 @@ end
 
 --
 function VUHDO_lnfInitColorSwatch(aColorSwatch, aText, aDescription, aProhibitColors)
-	VUHDO_GLOBAL[aColorSwatch:GetName() .. "TitleString"]:SetText(aText);
+	_G[aColorSwatch:GetName() .. "TitleString"]:SetText(aText);
 	aColorSwatch:SetAttribute("description", aDescription);
 	aColorSwatch:SetAttribute("prohibit", aProhibitColors);
 end
@@ -1062,9 +1080,8 @@ end
 
 --
 function VUHDO_lnfColorSwatchShowColorPicker(aColorSwatch, aMouseButton)
-	if (aColorSwatch:GetAttribute("model") == nil) then
-		return;
-	end
+	if not aColorSwatch:GetAttribute("model") then return; end
+
 	VuhDoNewColorPicker:SetAttribute("swatch", aColorSwatch);
 	VuhDoNewColorPicker:Show();
 end
@@ -1101,24 +1118,19 @@ end
 
 
 --
-local tName;
-local tType, tId, tId2;
 function VUHDO_lnfEditboxReceivedDrag(anEditBox)
-	tName = nil;
+	local tName = nil;
+	local tType, tId, tId2 = GetCursorInfo();
 
-	tType, tId, tId2 = GetCursorInfo();
-	if ("item" == tType) then
+	if "item" == tType then
 		tName = GetItemInfo(tId) ;
-	elseif ("spell" == tType) then
-		tName = GetSpellName(tId, tId2);
-	elseif("macro" == tType) then
+	elseif "spell" == tType then
+		tName = GetSpellBookItemName(tId, tId2);
+	elseif "macro" == tType then
 		tName = GetMacroInfo(tId);
 	end
 
-	if (tName ~= nil) then
-		anEditBox:SetText(tName);
-	end
-
+	if tName then anEditBox:SetText(tName); end
 	ClearCursor();
 end
 
@@ -1126,14 +1138,102 @@ end
 
 --
 function VUHDO_lnfScrollFrameOnLoad(aFrame)
-	local tScrollBar = VUHDO_GLOBAL[aFrame:GetName() .. "ScrollBar"];
-	local tUpButton = VUHDO_GLOBAL[tScrollBar:GetName() .. "ScrollUpButton"];
-	tUpButton:Hide();
-	local tDownButton = VUHDO_GLOBAL[tScrollBar:GetName() .. "ScrollDownButton"];
-	tDownButton:Hide();
-	local tThumbTexture = VUHDO_GLOBAL[tScrollBar:GetName() .. "ThumbTexture"];
+	local tScrollBar = _G[aFrame:GetName() .. "ScrollBar"];
+	_G[tScrollBar:GetName() .. "ScrollUpButton"]:Hide();
+	_G[tScrollBar:GetName() .. "ScrollDownButton"]:Hide();
+	local tThumbTexture = _G[tScrollBar:GetName() .. "ThumbTexture"];
 	tThumbTexture:SetTexture("Interface\\AddOns\\VuhDoOptions\\Images\\slider_thumb_v");
 	tThumbTexture:SetWidth(18);
 	tThumbTexture:SetHeight(18);
 	tThumbTexture:SetTexCoord(0, 1, 0, 1);
+end
+
+
+-------------------------------------------
+
+
+VUHDO_LF_CONSTRAINT_DISABLE = 1;
+
+local VUHDO_MODEL_CONSTRAINTS = { };
+local VUHDO_COMPONENT_CONSTRAINTS = { };
+
+
+--
+function VUHDO_lnfAddConstraint(aComponent, aType, aModel, aTriggerValue)
+	if not VUHDO_MODEL_CONSTRAINTS[aModel] then
+		VUHDO_MODEL_CONSTRAINTS[aModel] = { };
+	end
+	tinsert(VUHDO_MODEL_CONSTRAINTS[aModel], { ["COMPONENT"] = aComponent, ["TYPE"] = aType });
+
+	if not VUHDO_COMPONENT_CONSTRAINTS[aComponent] then
+		VUHDO_COMPONENT_CONSTRAINTS[aComponent] = { };
+	end
+	tinsert(VUHDO_COMPONENT_CONSTRAINTS[aComponent], { ["MODEL"] = aModel, ["TYPE"] = aType, ["TRIGGER"] = aTriggerValue });
+end
+
+
+
+--
+local tConstraints;
+local tIsDisabled;
+local tValue;
+local function VUHDO_lnfIsDisabledByConstraint(aComponent)
+	tConstraints = VUHDO_COMPONENT_CONSTRAINTS[aComponent] or {};
+
+	tIsDisabled = false;
+	for _, tConstraint in pairs(tConstraints) do
+
+		if VUHDO_LF_CONSTRAINT_DISABLE == tConstraint["TYPE"] then
+			tValue = VUHDO_lnfGetValueFrom(tConstraint["MODEL"]);
+			if tValue == tConstraint["TRIGGER"] then
+				tIsDisabled = true;
+				break;
+			end
+		end
+	end
+
+	return tIsDisabled;
+end
+
+
+
+--
+local tModel;
+local tTriggerValue;
+local tConstraints;
+function VUHDO_lnfUpdateComponentsByConstraints(aChangedComponent)
+	tModel = aChangedComponent:GetAttribute("model");
+	tTriggerValue = VUHDO_lnfGetValueFrom(tModel);
+
+	tConstraints = VUHDO_MODEL_CONSTRAINTS[tModel] or {};
+
+	for _, tConstraint in pairs(tConstraints) do
+		if VUHDO_LF_CONSTRAINT_DISABLE == tConstraint["TYPE"] then
+
+			if VUHDO_lnfIsDisabledByConstraint(tConstraint["COMPONENT"]) then
+				tConstraint["COMPONENT"]:SetAlpha(0.5);
+			else
+				tConstraint["COMPONENT"]:SetAlpha(1);
+			end
+		end
+	end
+end
+
+
+
+--
+function VUHDO_lnfFontButtonClicked(aButton)
+	VUHDO_lnfStandardFontInitFromModel(aButton:GetAttribute("model"), aButton:GetText(), aButton);
+end
+
+
+
+--
+function VUHDO_lnfShareButtonClicked(aButton)
+	if VuhDoLnfShareDialog:IsShown() then
+		VuhDoLnfShareDialog:Hide();
+	else
+		VUHDO_lnfSetModel(VuhDoLnfShareDialog, aButton:GetAttribute("model"));
+		VuhDoLnfShareDialog:Show();
+	end
 end

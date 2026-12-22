@@ -1,4 +1,8 @@
 
+VUHDO_STANDARD_ICON = "interface\\characterframe\\temporaryportrait-female-draenei";
+
+
+
 -- Group Model Header Texts
 VUHDO_HEADER_TEXTS = {
 	[VUHDO_ID_UNDEFINED] = "",
@@ -23,6 +27,7 @@ VUHDO_HEADER_TEXTS = {
 	[VUHDO_ID_DRUIDS] = VUHDO_I18N_DRUIDS,
 	[VUHDO_ID_PRIESTS] = VUHDO_I18N_PRIESTS,
 	[VUHDO_ID_DEATH_KNIGHT] = VUHDO_I18N_DEATH_KNIGHT,
+	[VUHDO_ID_MONKS] = VUHDO_I18N_MONKS,
 
 	[VUHDO_ID_PETS] = VUHDO_I18N_PETS,
 	[VUHDO_ID_MAINTANKS] = VUHDO_I18N_MAINTANKS,
@@ -39,26 +44,35 @@ VUHDO_HEADER_TEXTS = {
 
 	[VUHDO_ID_VEHICLES] = VUHDO_I18N_VEHICLES,
 	[VUHDO_ID_SELF] = VUHDO_I18N_SELF,
+	[VUHDO_ID_SELF_PET] = VUHDO_I18N_OWN_PET,
+	[VUHDO_ID_TARGET] = VUHDO_I18N_TARGET,
+	[VUHDO_ID_FOCUS] = VUHDO_I18N_FOCUS,
 };
+
+
 
 -- For initializing the minimap
 VUHDO_MM_LAYOUT = {
-  icon = "interface\\characterframe\\temporaryportrait-female-draenei",
-  drag = "CIRCLE",
-  left = nil,
-  right = nil,
-  tooltip = VUHDO_I18N_MM_TOOLTIP,
-  enabled = true
+	drag = "CIRCLE",
+	position = 0,
 };
 
+
+
+--
 VUHDO_CUSTOM_ICONS = {
-	{ VUHDO_I18N_CUSTOM_ICON_NONE, nil },
-	{ VUHDO_I18N_CUSTOM_ICON_GLOSSY, "Interface\\AddOns\\VuhDo\\Images\\icon_white_square" },
-	{ VUHDO_I18N_CUSTOM_ICON_MOSAIC, "Interface\\AddOns\\VuhDo\\Images\\cluster" },
-	{ VUHDO_I18N_CUSTOM_ICON_CLUSTER, "Interface\\AddOns\\VuhDo\\Images\\cluster2" },
-	{ VUHDO_I18N_CUSTOM_ICON_FLAT, "Interface\\AddOns\\VuhDo\\Images\\white_square_16_16" },
-	{ VUHDO_I18N_CUSTOM_ICON_SPOT, "Interface\\AddOns\\VuhDo\\Images\\icon_white" },
-	{ VUHDO_I18N_CUSTOM_ICON_CIRCLE, "Interface\\AddOns\\VuhDo\\Images\\shield_stacks4" },
-	{ VUHDO_I18N_CUSTOM_ICON_SKETCHED, "Interface\\AddOns\\VuhDo\\Images\\hot_flat_16_16" },
-	{ VUHDO_I18N_CUSTOM_ICON_RHOMB, "Interface\\AddOns\\VuhDo\\Images\\rhomb" },
+	{ VUHDO_I18N_CUSTOM_ICON_NONE, nil }, -- 1
+	{ VUHDO_I18N_CUSTOM_ICON_GLOSSY, "Interface\\AddOns\\VuhDo\\Images\\icon_white_square" }, --2
+	{ VUHDO_I18N_CUSTOM_ICON_MOSAIC, "Interface\\AddOns\\VuhDo\\Images\\cluster" }, -- 3
+	{ VUHDO_I18N_CUSTOM_ICON_CLUSTER, "Interface\\AddOns\\VuhDo\\Images\\cluster2" }, -- 4
+	{ VUHDO_I18N_CUSTOM_ICON_FLAT, "Interface\\AddOns\\VuhDo\\Images\\white_square_16_16" }, -- 5
+	{ VUHDO_I18N_CUSTOM_ICON_SPOT, "Interface\\AddOns\\VuhDo\\Images\\icon_white" }, -- 6
+	{ VUHDO_I18N_CUSTOM_ICON_CIRCLE, "Interface\\AddOns\\VuhDo\\Images\\shield_stacks4" }, -- 7
+	{ VUHDO_I18N_CUSTOM_ICON_SKETCHED, "Interface\\AddOns\\VuhDo\\Images\\hot_flat_16_16" }, -- 8
+	{ VUHDO_I18N_CUSTOM_ICON_RHOMB, "Interface\\AddOns\\VuhDo\\Images\\rhomb" }, -- 9
+	{ VUHDO_I18N_CUSTOM_ICON_ONE_THIRD, "Interface\\AddOns\\VuhDo\\Images\\third_one" }, -- 10
+	{ VUHDO_I18N_CUSTOM_ICON_TWO_THIRDS, "Interface\\AddOns\\VuhDo\\Images\\third_two" }, -- 11
+	{ VUHDO_I18N_CUSTOM_ICON_THREE_THIRDS, "Interface\\AddOns\\VuhDo\\Images\\third_three" }, -- 12
+	{ VUHDO_I18N_CUSTOM_ICON_FOUR_THIRDS, "Interface\\AddOns\\VuhDo\\Images\\third_four" }, -- 13
+	{ VUHDO_I18N_CUSTOM_ICON_FIVE_THIRDS, "Interface\\AddOns\\VuhDo\\Images\\third_five" }, -- 14
 };

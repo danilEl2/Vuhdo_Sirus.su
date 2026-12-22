@@ -3,7 +3,6 @@ local VUHDO_RAID_GUIDS = { };
 local VUHDO_INTERNAL_TOGGLES = { };
 
 local strsplit = strsplit;
-local UnitIsUnit = UnitIsUnit;
 local pairs = pairs;
 
 local VUHDO_updateHealth;
@@ -13,11 +12,11 @@ local sCurrentFocus = nil;
 
 
 --
-function VUHDO_combatLogInitBurst()
-	VUHDO_RAID = VUHDO_GLOBAL["VUHDO_RAID"];
-	VUHDO_RAID_GUIDS = VUHDO_GLOBAL["VUHDO_RAID_GUIDS"];
-	VUHDO_INTERNAL_TOGGLES = VUHDO_GLOBAL["VUHDO_INTERNAL_TOGGLES"];
-	VUHDO_updateHealth = VUHDO_GLOBAL["VUHDO_updateHealth"];
+function VUHDO_combatLogInitLocalOverrides()
+	VUHDO_RAID = _G["VUHDO_RAID"];
+	VUHDO_RAID_GUIDS = _G["VUHDO_RAID_GUIDS"];
+	VUHDO_INTERNAL_TOGGLES = _G["VUHDO_INTERNAL_TOGGLES"];
+	VUHDO_updateHealth = _G["VUHDO_updateHealth"];
 end
 
 
@@ -29,44 +28,34 @@ local tDeadInfo = { ["dead"] = true };
 local function VUHDO_addUnitHealth(aUnit, aDelta)
 	tInfo = VUHDO_RAID[aUnit] or tDeadInfo;
 
-	if (not tInfo["dead"]) then
+	if not tInfo["dead"] then
 		tNewHealth = tInfo["health"] + aDelta;
 
-		if (tNewHealth < 0) then
-			tNewHealth = 0;
-		elseif (tNewHealth > tInfo["healthmax"]) then
-			tNewHealth = tInfo["healthmax"];
-		end
+		if tNewHealth < 0 then tNewHealth = 0;
+		elseif tNewHealth > tInfo["healthmax"]  then tNewHealth = tInfo["healthmax"]; end
 
-		tInfo["health"] = tNewHealth;
-		VUHDO_updateHealth(aUnit, 2); -- VUHDO_UPDATE_HEALTH
+		if tInfo["health"] ~= tNewHealth then
+			tInfo["health"] = tNewHealth;
+			VUHDO_updateHealth(aUnit, 2); -- VUHDO_UPDATE_HEALTH
+		end
 	end
 end
 
 
 
 --
-local tPrefix, tSuffix, tSpecial;
-local function VUHDO_getTargetHealthImpact(aMessage, aMessage1, aMessage2, aMessage4)
-	tPrefix, tSuffix, tSpecial = strsplit("_", aMessage);
+local tPre, tSuf, tSpec;
+local function VUHDO_getTargetHealthImpact(aMsg, aMsg1, aMsg2, aMsg4)
+	tPre, tSuf, tSpec = strsplit("_", aMsg);
 
-	if ("SPELL" == tPrefix) then
-		if (("HEAL" == tSuffix or "HEAL" == tSpecial) and "MISSED" ~= tSpecial) then
-			return aMessage4;
-		elseif ("DAMAGE" == tSuffix or "DAMAGE" == tSpecial) then
-			return -aMessage4;
-		end
-	elseif ("DAMAGE" == tSuffix) then
-		if ("SWING" == tPrefix) then
-			return -aMessage1;
-		elseif ("RANGE" == tPrefix) then
-			return -aMessage4;
-		elseif ("ENVIRONMENTAL" == tPrefix) then
-			return -aMessage2
-		end
-	elseif ("DAMAGE" == tPrefix and "MISSED" ~= tSpecial and "RESISTED" ~= tSpecial) then
-		return -aMessage4;
-	end
+	if "SPELL" == tPre then
+		if ("HEAL" == tSuf or "HEAL" == tSpec) and "MISSED" ~= tSpec then	return aMsg4;
+		elseif "DAMAGE" == tSuf or "DAMAGE" == tSpec then return -aMsg4; end
+	elseif "DAMAGE" == tSuf then
+		if "SWING" == tPre then	return -aMsg1;
+		elseif "RANGE" == tPre then	return -aMsg4;
+		elseif "ENVIRONMENTAL" == tPre then return -aMsg2	end
+	elseif "DAMAGE" == tPre and "MISSED" ~= tSpec and "RESISTED" ~= tSpec then return -aMsg4; end
 
 	return 0;
 end
@@ -75,24 +64,18 @@ end
 
 --
 function VUHDO_clParserSetCurrentTarget(aUnit)
-	if (VUHDO_INTERNAL_TOGGLES[27]) then -- VUHDO_UPDATE_PLAYER_TARGET
-		sCurrentTarget = aUnit;
-	else
-		sCurrentTarget = "*"; -- foo
-	end
+	sCurrentTarget = VUHDO_INTERNAL_TOGGLES[27] and aUnit or "*"; -- VUHDO_UPDATE_PLAYER_TARGET
 end
 
 
 
 --
-local tUnit, tInfo;
-local tEmptyInfo = { };
 function VUHDO_clParserSetCurrentFocus()
 	sCurrentFocus = nil;
 
 	for tUnit, tInfo in pairs(VUHDO_RAID) do
-		if (UnitIsUnit("focus", tUnit) and tUnit ~= "focus" and tUnit ~= "target") then
-			if (tInfo["isPet"] and (VUHDO_RAID[tInfo["ownerUnit"]] or tEmptyInfo)["isVehicle"]) then
+		if UnitIsUnit("focus", tUnit) and tUnit ~= "focus" and tUnit ~= "target" then
+			if tInfo["isPet"] and (VUHDO_RAID[tInfo["ownerUnit"]] or {})["isVehicle"] then
 				sCurrentFocus = tInfo["ownerUnit"];
 			else
 				sCurrentFocus = tUnit;
@@ -108,21 +91,21 @@ end
 --
 local tUnit;
 local tImpact;
-function VUHDO_parseCombatLogEvent(aMessage, aDstGUID, aMessage1, aMessage2, aMessage4)
+function VUHDO_parseCombatLogEvent(aMsg, aDstGUID, aMsg1, aMsg2, aMsg4)
 	tUnit = VUHDO_RAID_GUIDS[aDstGUID];
-	if (tUnit == nil) then
-		return;
-	end
+	if not tUnit then return; end
 
-	tImpact = VUHDO_getTargetHealthImpact(aMessage, aMessage1, aMessage2, aMessage4);
-
-	if (tImpact ~= 0) then
+	tImpact = VUHDO_getTargetHealthImpact(aMsg, aMsg1, aMsg2, aMsg4);
+	if tImpact ~= 0 then
 		VUHDO_addUnitHealth(tUnit, tImpact);
-		if (tUnit == sCurrentTarget) then
-			VUHDO_addUnitHealth("target", tImpact);
-		end
-		if (tUnit == sCurrentFocus) then
-			VUHDO_addUnitHealth("focus", tImpact);
-		end
+		if tUnit == sCurrentTarget then	VUHDO_addUnitHealth("target", tImpact);	end
+		if tUnit == sCurrentFocus then VUHDO_addUnitHealth("focus", tImpact); end
 	end
+end
+
+
+
+--
+function VUHDO_getCurrentPlayerFocus()
+	return sCurrentFocus;
 end

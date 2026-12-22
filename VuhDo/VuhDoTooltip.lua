@@ -1,149 +1,154 @@
+local _;
 local UnitLevel = UnitLevel;
 local UnitRace = UnitRace;
 local UnitCreatureType = UnitCreatureType;
 local GetGuildInfo = GetGuildInfo;
 local UnitIsGhost = UnitIsGhost;
 local UnitIsDead = UnitIsDead;
-local IsAltKeyDown = IsAltKeyDown;
-local IsControlKeyDown = IsControlKeyDown;
-local IsShiftKeyDown = IsShiftKeyDown;
 local InCombatLockdown = InCombatLockdown;
+local UnitPowerType = UnitPowerType;
+local UnitPower = UnitPower;
+local UnitPowerMax = UnitPowerMax;
+local UnitHealth = UnitHealth;
+local UnitHealthMax = UnitHealthMax;
+local UnitIsConnected = UnitIsConnected;
+local UnitIsAFK = UnitIsAFK;
+local UnitIsDND = UnitIsDND;
+local GetRealZoneText = GetRealZoneText;
+local UnitExists = UnitExists;
+local UnitClass = UnitClass;
+local UnitName = UnitName;
+
 local pairs = pairs;
+local ipairs = ipairs;
 local twipe = table.wipe;
-local abs = abs;
-local floor = floor;
+local format = format;
+local sEmpty = { };
+
+
+
+--
+local VUHDO_getClassColorByModelId;
+local VUHDO_strempty;
+function VUHDO_tooltipInitLocalOverrides()
+	VUHDO_getClassColorByModelId = _G["VUHDO_getClassColorByModelId"];
+	VUHDO_strempty = _G["VUHDO_strempty"];
+end
+--
+
+
 
 local VUHDO_TOOLTIP_POS_CUSTOM = 1;
 local VUHDO_TOOLTIP_POS_STANDARD = 2;
 local VUHDO_TOOLTIP_POS_MOUSE = 3;
-local VUHDO_TOOLTIP_POS_LEFT = 50;
-local VUHDO_TOOLTIP_POS_LEFT_UP = 51;
-local VUHDO_TOOLTIP_POS_LEFT_DOWN = 52;
-local VUHDO_TOOLTIP_POS_RIGHT = 60;
-local VUHDO_TOOLTIP_POS_RIGHT_UP = 61;
-local VUHDO_TOOLTIP_POS_RIGHT_DOWN = 62;
-local VUHDO_TOOLTIP_POS_UP = 70;
-local VUHDO_TOOLTIP_POS_UP_LEFT = 71;
-local VUHDO_TOOLTIP_POS_UP_RIGHT = 72;
-local VUHDO_TOOLTIP_POS_DOWN = 80;
-local VUHDO_TOOLTIP_POS_DOWN_LEFT = 81;
-local VUHDO_TOOLTIP_POS_DOWN_RIGHT = 82;
 
-local VUHDO_TOOLTIP_MAX_LINES_RIGHT = 8;
-local VUHDO_TOOLTIP_MAX_LINES_LEFT = 16;
+local sAktLineLeft;
+local sAktLineRight;
 
-local VUHDO_TOOLTIP_AKT_LINE_LEFT = 1;
-local VUHDO_TOOLTIP_AKT_LINE_RIGHT = 1;
+local VUHDO_TEXT_SIZE_LEFT = { };
 
-local VUHDO_TEXT_SIZE_LEFT = {};
 
 local VUHDO_TT_UNIT = nil;
 local VUHDO_TT_PANEL_NUM = nil;
+local VUHDO_TT_BUTTON = nil;
 local VUHDO_TT_RESET = true;
 
-local VUHDO_VALUE_COLOR = {
-	["TR"] = 1,
-	["TG"] = 0.898,
-	["TB"] = 0.4
-};
 
---
-local function VUHDO_clearTooltipLines()
-	VUHDO_TOOLTIP_AKT_LINE_LEFT = 1;
-	VUHDO_TOOLTIP_AKT_LINE_RIGHT = 1;
-	twipe(VUHDO_TEXT_SIZE_LEFT);
-end
+local VUHDO_VALUE_COLOR = {	["TR"] = 1,	["TG"] = 0.898,	["TB"] = 0.4, ["TO"] = 1 };
+
+
 
 --
 local tLabel;
 local function VUHDO_setTooltipLine(aText, anIsLeft, aLineNum, aColor, aTextSize)
-	if (anIsLeft) then
-		tLabel = VUHDO_GLOBAL["VuhDoTooltipTextL" .. aLineNum];
-	else
-		tLabel = VUHDO_GLOBAL["VuhDoTooltipTextR" .. aLineNum];
-	end
-
+	tLabel = _G[format("VuhDoTooltipText%s%d", anIsLeft and "L" or "R", aLineNum)];
 	tLabel:SetText(aText);
 
-	if (aColor ~= nil) then
-		tLabel:SetTextColor(aColor["TR"], aColor["TG"], aColor["TB"], 1);
-	end
+	if aColor then tLabel:SetTextColor(VUHDO_textColor(aColor)); end
 
-	if (aTextSize ~= nil) then
+	if (aTextSize or 0) ~= 0 then
 		tLabel:SetFont(GameFontNormal:GetFont(), aTextSize);
-		tLabel:SetShadowColor(0, 0, 0, 1);
-		tLabel:SetShadowOffset(1, -0.5);
 	end
 
-	if (anIsLeft) then
-		_, VUHDO_TEXT_SIZE_LEFT[aLineNum] = tLabel:GetFont();
-	else
+	if anIsLeft then
+		VUHDO_TEXT_SIZE_LEFT[aLineNum] = (aTextSize or 8) + 0.7;
 		tLabel:SetHeight(VUHDO_TEXT_SIZE_LEFT[aLineNum]);
+	else
+		tLabel:SetHeight(VUHDO_TEXT_SIZE_LEFT[aLineNum] or 8.7);
 	end
 
+	tLabel:SetJustifyH(anIsLeft and "LEFT" or "RIGHT");
+	tLabel:SetWidth(186);
 	tLabel:Show();
+	tLabel:SetNonSpaceWrap(false);
 end
+
+
 
 --
 local function VUHDO_addTooltipLineLeft(aText, aColor, aTextSize)
-	if (VUHDO_TOOLTIP_AKT_LINE_LEFT < VUHDO_TOOLTIP_MAX_LINES_LEFT) then
-		VUHDO_setTooltipLine(aText, true, VUHDO_TOOLTIP_AKT_LINE_LEFT, aColor, aTextSize)
-		VUHDO_TOOLTIP_AKT_LINE_LEFT = VUHDO_TOOLTIP_AKT_LINE_LEFT + 1;
+	if sAktLineLeft < 16 then
+		VUHDO_setTooltipLine(aText, true, sAktLineLeft, aColor, aTextSize)
+		sAktLineLeft = sAktLineLeft + 1;
 	end
 end
+
+
 
 --
 local function VUHDO_addTooltipLineRight(aText, aColor, aTextSize)
-	if (VUHDO_TOOLTIP_AKT_LINE_RIGHT < VUHDO_TOOLTIP_MAX_LINES_RIGHT) then
-		VUHDO_setTooltipLine(aText, false, VUHDO_TOOLTIP_AKT_LINE_RIGHT, aColor, aTextSize)
-		VUHDO_TOOLTIP_AKT_LINE_RIGHT = VUHDO_TOOLTIP_AKT_LINE_RIGHT + 1;
+	if sAktLineRight < 8 then
+		VUHDO_setTooltipLine(aText, false, sAktLineRight, aColor, aTextSize)
+		sAktLineRight = sAktLineRight + 1;
 	end
 end
 
+
+
 --
 local VUHDO_TT_FIX_POINTS = {
-	[VUHDO_TOOLTIP_POS_LEFT] = {"RIGHT", "LEFT"},
-	[VUHDO_TOOLTIP_POS_LEFT_UP] = {"TOPRIGHT", "TOPLEFT"},
-	[VUHDO_TOOLTIP_POS_LEFT_DOWN] = {"BOTTOMRIGHT", "BOTTOMLEFT"},
-	[VUHDO_TOOLTIP_POS_RIGHT] = {"LEFT", "RIGHT"},
-	[VUHDO_TOOLTIP_POS_RIGHT_UP] = {"TOPLEFT", "TOPRIGHT"},
-	[VUHDO_TOOLTIP_POS_RIGHT_DOWN] = {"BOTTOMLEFT", "BOTTOMRIGHT"},
-	[VUHDO_TOOLTIP_POS_UP] = {"BOTTOM", "TOP"},
-	[VUHDO_TOOLTIP_POS_UP_LEFT] = {"BOTTOMLEFT", "TOPLEFT"},
-	[VUHDO_TOOLTIP_POS_UP_RIGHT] = {"BOTTOMRIGHT", "TOPRIGHT"},
-	[VUHDO_TOOLTIP_POS_DOWN] = {"TOP", "BOTTOM"},
-	[VUHDO_TOOLTIP_POS_DOWN_LEFT] = {"TOPLEFT", "BOTTOMLEFT"},
-	[VUHDO_TOOLTIP_POS_DOWN_RIGHT] = {"TOPRIGHT", "BOTTOMRIGHT"}
+	[50] = { "RIGHT", "LEFT" }, -- VUHDO_TOOLTIP_POS_LEFT
+	[51] = { "TOPRIGHT", "TOPLEFT" }, -- VUHDO_TOOLTIP_POS_LEFT_UP
+	[52] = { "BOTTOMRIGHT" , "BOTTOMLEFT" }, -- VUHDO_TOOLTIP_POS_LEFT_DOWN
+	[60] = { "LEFT", "RIGHT" }, -- VUHDO_TOOLTIP_POS_RIGHT
+	[61] = { "TOPLEFT", "TOPRIGHT" }, -- VUHDO_TOOLTIP_POS_RIGHT_UP
+	[62] = { "BOTTOMLEFT", "BOTTOMRIGHT" }, -- VUHDO_TOOLTIP_POS_RIGHT_DOWN
+	[70] = { "BOTTOM", "TOP" }, -- VUHDO_TOOLTIP_POS_UP
+	[71] = { "BOTTOMLEFT", "TOPLEFT" }, -- VUHDO_TOOLTIP_POS_UP_LEFT
+	[72] = { "BOTTOMRIGHT", "TOPRIGHT" }, -- VUHDO_TOOLTIP_POS_UP_RIGHT
+	[80] = { "TOP", "BOTTOM" }, -- VUHDO_TOOLTIP_POS_DOWN
+	[81] = { "TOPLEFT", "BOTTOMLEFT" }, -- VUHDO_TOOLTIP_POS_DOWN_LEFT
+	[82] = { "TOPRIGHT", "BOTTOMRIGHT" }, -- VUHDO_TOOLTIP_POS_DOWN_RIGHT
 };
 
+
+
 --
-local tMouseX, tMouseY;
-local aConfig;
+local tConfig;
 local tPos;
-local tFactorScale;
 local tFixPos;
 local function VUHDO_initTooltip()
-	aConfig = VUHDO_PANEL_SETUP[VUHDO_TT_PANEL_NUM]["TOOLTIP"];
-	tPos = aConfig["position"];
+	tConfig = VUHDO_PANEL_SETUP[VUHDO_TT_PANEL_NUM]["TOOLTIP"];
+	tPos = tConfig["position"];
 
-	if (VUHDO_TT_RESET) then
+	twipe(VUHDO_TEXT_SIZE_LEFT);
+	sAktLineLeft = 1;
+	sAktLineRight = 1;
+
+	tFixPos = VUHDO_TT_FIX_POINTS[tPos];
+	if VUHDO_TT_RESET or tFixPos then
 		VUHDO_TT_RESET = false;
 
-		VuhDoTooltip:SetScale(aConfig["SCALE"]);
-
-		VuhDoTooltip:SetBackdropColor(aConfig["BACKGROUND"]["R"], aConfig["BACKGROUND"]["G"],
-			aConfig["BACKGROUND"]["B"], aConfig["BACKGROUND"]["O"]);
-
-		VuhDoTooltip:SetBackdropBorderColor(aConfig["BORDER"]["R"], aConfig["BORDER"]["G"], aConfig["BORDER"]["B"],
-			aConfig["BORDER"]["O"]);
+		VuhDoTooltip:SetScale(tConfig["SCALE"]);
+		VuhDoTooltip:SetBackdropColor(VUHDO_backColor(tConfig["BACKGROUND"]));
+		VuhDoTooltip:SetBackdropBorderColor(VUHDO_backColor(tConfig["BORDER"]));
 
 		VuhDoTooltip:ClearAllPoints();
-		tFixPos = VUHDO_TT_FIX_POINTS[tPos];
-		if (tFixPos ~= nil) then
+		if tFixPos then
 			VuhDoTooltip:SetPoint(tFixPos[1], VUHDO_getActionPanel(VUHDO_TT_PANEL_NUM):GetName(), tFixPos[2], 0, 0);
-		elseif (VUHDO_TOOLTIP_POS_CUSTOM == tPos) then
-			VuhDoTooltip:SetPoint(aConfig["point"], "UIParent", aConfig["relativePoint"], aConfig["x"], aConfig["y"]);
-		elseif (VUHDO_TOOLTIP_POS_STANDARD == tPos) then
+		elseif VUHDO_TOOLTIP_POS_CUSTOM == tPos then
+			VuhDoTooltip:SetPoint(tConfig["point"], "UIParent", tConfig["relativePoint"], tConfig["x"], tConfig["y"]);
+		elseif VUHDO_TOOLTIP_POS_STANDARD == tPos then
 			if (not VUHDO_CONFIG["STANDARD_TOOLTIP"]) then
 				GameTooltip:Hide();
 			end
@@ -151,300 +156,257 @@ local function VUHDO_initTooltip()
 			VuhDoTooltip:SetPoint("BOTTOMRIGHT", "UIParent", "BOTTOMRIGHT", -CONTAINER_OFFSET_X - 13, CONTAINER_OFFSET_Y);
 		end
 
-		if (VUHDO_TOOLTIP_POS_MOUSE == tPos) then
-			VUHDO_setTooltipDelay(0.01);
-		else
-			VUHDO_setTooltipDelay(2.3);
-		end
 		VuhDoTooltip:SetWidth(200);
 	end
 
-	if (VUHDO_TOOLTIP_POS_MOUSE == tPos) then
-		tMouseX, tMouseY = VUHDO_getMouseCoords();
-		tFactorScale = VuhDoTooltip:GetScale();
-		VuhDoTooltip:ClearAllPoints();
-		VuhDoTooltip:SetPoint("TOPLEFT", "UIParent", "BOTTOMLEFT", (tMouseX + 16) / tFactorScale,
-			(tMouseY - 16) / tFactorScale);
+	if VUHDO_TOOLTIP_POS_MOUSE == tPos then
+		if VUHDO_TT_BUTTON then
+			VuhDoTooltip:ClearAllPoints();
+			VuhDoTooltip:SetPoint("TOPLEFT", VUHDO_TT_BUTTON:GetName(), "BOTTOMRIGHT", 0, 0);
+		else
+			VuhDoTooltip:Hide();
+			return;
+		end
 	end
+
+	VuhDoTooltip:Show();
 end
+
+
 
 --
 function VUHDO_resetTooltip()
 	VUHDO_TT_RESET = true;
 end
 
+
+
 --
 local tHeight;
-local tTextHeight;
 local function VUHDO_finishTooltip()
+	for tCnt = sAktLineLeft, 16 do
+		_G[format("VuhDoTooltipTextL%d", tCnt)]:SetText("");
+	end
+	for tCnt = sAktLineRight, 8 do
+		_G[format("VuhDoTooltipTextR%d", tCnt)]:SetText("");
+	end
+
 	tHeight = 28;
 	for _, tTextHeight in pairs(VUHDO_TEXT_SIZE_LEFT) do
-		tHeight = tHeight + tTextHeight;
+		tHeight = tHeight + tTextHeight + 1;
 	end
 
 	VuhDoTooltip:SetHeight(tHeight);
-	VuhDoTooltip:Show();
 end
 
---
-local tSpellText;
-local function VUHDO_getSpellTooltip(aModifier, aButtonNum)
-	tSpellText = "|cffffffff";
 
-	if (aButtonNum < 6) then
-		if (VUHDO_SPELL_ASSIGNMENTS[aModifier .. aButtonNum][3] ~= nil) then
-			tSpellText = tSpellText .. VUHDO_SPELL_ASSIGNMENTS[aModifier .. aButtonNum][3];
+
+--
+local tSpellName;
+local tButtonId;
+local function VUHDO_getSpellTooltip(aModifier, aButtonNum, aUnit)
+	tSpellName = nil;
+
+	if not UnitIsFriend("player", aUnit) then
+		if aButtonNum < 6 then
+			tButtonId = format("%s%d", aModifier, aButtonNum);
+			if (VUHDO_HOSTILE_SPELL_ASSIGNMENTS[tButtonId] or sEmpty)[3] then
+				tSpellName = VUHDO_HOSTILE_SPELL_ASSIGNMENTS[tButtonId][3];
+			end
+		else
+			tButtonId = format("%s%d", aModifier, aButtonNum - 5);
+			if (VUHDO_SPELLS_KEYBOARD["HOSTILE_WHEEL"][tButtonId] or sEmpty)[3] then
+				tSpellName = VUHDO_SPELLS_KEYBOARD["HOSTILE_WHEEL"][tButtonId][3];
+			end
 		end
 	else
-		if (VUHDO_SPELL_ASSIGNMENTS[aModifier .. aButtonNum - 5][3] ~= nil) then
-			tSpellText = tSpellText .. VUHDO_SPELLS_KEYBOARD["WHEEL"][aModifier .. aButtonNum - 5][3];
+		if aButtonNum < 6 then
+			tButtonId = format("%s%d", aModifier, aButtonNum);
+			if (VUHDO_SPELL_ASSIGNMENTS[tButtonId] or sEmpty)[3] then
+				tSpellName = VUHDO_SPELL_ASSIGNMENTS[tButtonId][3];
+			end
+		else
+			tButtonId = format("%s%d", aModifier, aButtonNum - 5);
+			if (VUHDO_SPELLS_KEYBOARD["WHEEL"][tButtonId] or sEmpty)[3] then
+				tSpellName = VUHDO_SPELLS_KEYBOARD["WHEEL"][tButtonId][3];
+			end
 		end
 	end
 
-	tSpellText = tSpellText .. "|r";
-	return tSpellText;
+	return not VUHDO_strempty(tSpellName) and format("|cffffffff%s|r", tSpellName) or "";
 end
+
+
 
 --
 local function VUHDO_getKiloText(aNumber)
-	if (abs(aNumber) < 10000) then
-		return aNumber;
-	end
-
-	return floor(aNumber * 0.01) * 0.1 .. "k";
+	return aNumber > 99500 and format("%dk", aNumber * 0.001)
+		or aNumber > 9500 and format("%.1fk", aNumber * 0.001)
+		or aNumber;
 end
 
+
+
 --
-local tInfo;
-local tLevel;
-local tRace;
+local tUnit, tInfo;
 local tClassColor;
 local tLeftText;
 local tRightText;
 local tModifier;
-local tKey;
 local tGuildName, tGuildRank;
-local tRole;
-local tGuild;
-local tDistance;
+local tBinding;
+local tClassName, tClassNameLoc;
 function VUHDO_updateTooltip()
-	tInfo = VUHDO_RAID[VUHDO_TT_UNIT];
+	if not UnitExists(VUHDO_TT_UNIT) then	return;	end
 
-	if (tInfo == nil) then
-		return;
+	tInfo = VUHDO_RAID[VUHDO_RAID_NAMES[UnitName(VUHDO_TT_UNIT)]] or VUHDO_RAID[VUHDO_TT_UNIT];
+	if not tInfo then
+		tUnit = VUHDO_TT_UNIT;
+		tInfo = sEmpty;
+	else
+		tUnit = tInfo["unit"];
 	end
 
 	VUHDO_initTooltip();
-	VUHDO_clearTooltipLines();
 
-	-- Name
-	tClassColor = VUHDO_getClassColor(tInfo);
-	if (tClassColor == nil) then
+	-- Name, Role
+	tClassNameLoc, tClassName = UnitClass(tUnit);
+	tClassColor = VUHDO_getClassColorByModelId(VUHDO_CLASS_IDS[tClassName] or "*");
+	if not tClassColor then
 		tClassColor = VUHDO_PANEL_SETUP[VUHDO_TT_PANEL_NUM]["PANEL_COLOR"]["TEXT"];
 	end
 
-	if (tInfo["role"] ~= nil) then
-		tRole = "(" .. VUHDO_HEADER_TEXTS[tInfo["role"]] .. ")";
-	else
-		tRole = "";
-	end
-
-	VUHDO_addTooltipLineLeft(tInfo["fullName"], tClassColor, 10);
-	VUHDO_addTooltipLineRight(tRole, tClassColor, 8);
+	VUHDO_addTooltipLineLeft(tInfo["fullName"] or UnitName(tUnit), tClassColor, 10);
+	VUHDO_addTooltipLineRight(tInfo["role"] ~= nil and format("(%s)", VUHDO_HEADER_TEXTS[tInfo["role"]]) or "", tClassColor, 8);
 
 	-- Level, Klasse, Rasse
-	tLevel = UnitLevel(VUHDO_TT_UNIT) or "";
-
-	VUHDO_addTooltipLineLeft(VUHDO_I18N_TT_LEVEL .. tLevel .. " " .. (tInfo["className"] or "?"), tClassColor, 9);
-
-	tRace = UnitRace(VUHDO_TT_UNIT) or UnitCreatureType(VUHDO_TT_UNIT);
-	if (tRace ~= nil) then
-		VUHDO_addTooltipLineRight(tRace, tClassColor, 9);
-	end
+	VUHDO_addTooltipLineLeft(format("%s%d %s", VUHDO_I18N_TT_LEVEL, UnitLevel(tUnit) or "", tClassNameLoc or "?"), tClassColor, 9);
+	VUHDO_addTooltipLineRight(UnitRace(tUnit) or UnitCreatureType(tUnit) or " ", tClassColor, 9);
 
 	-- Guild
-	tGuildName, tGuildRank, _ = GetGuildInfo(VUHDO_TT_UNIT);
-	if (tGuildName ~= nil) then
-		tGuildRank = tGuildRank or "";
-		tGuild = tGuildRank .. " " .. VUHDO_I18N_TT_OF .. " <" .. tGuildName .. ">";
-	else
-		tGuild = " ";
-	end
+	tGuildName, tGuildRank = GetGuildInfo(tUnit);
+	tLeftText = tGuildName ~= nil and format("%s %s <%s>", tGuildRank or " ", VUHDO_I18N_TT_OF, tGuildName) or " ";
+	VUHDO_addTooltipLineLeft(tLeftText, tClassColor, 9);
+	VUHDO_addTooltipLineRight(" ", tClassColor, 9);
 
-	VUHDO_addTooltipLineLeft(tGuild, tClassColor, 9);
-	VUHDO_addTooltipLineRight("");
-
-	tDistance = VUHDO_getDistanceText(VUHDO_TT_UNIT);
-
+	-- Distance
 	VUHDO_addTooltipLineLeft(VUHDO_I18N_TT_DISTANCE);
-	VUHDO_addTooltipLineRight(tDistance, VUHDO_VALUE_COLOR);
+	VUHDO_addTooltipLineRight(VUHDO_getDistanceText(tUnit), VUHDO_VALUE_COLOR);
 
 	-- Position
 	VUHDO_addTooltipLineLeft(VUHDO_I18N_TT_POSITION);
-	VUHDO_addTooltipLineRight(tInfo["zone"] or "", VUHDO_VALUE_COLOR);
+	VUHDO_addTooltipLineRight(tInfo["zone"] or GetRealZoneText() or " ", VUHDO_VALUE_COLOR);
 
-	tLeftText = " ";
-	if (UnitIsGhost(VUHDO_TT_UNIT)) then
-		tLeftText = VUHDO_I18N_TT_GHOST;
-	elseif (UnitIsDead(VUHDO_TT_UNIT)) then
-		tLeftText = VUHDO_I18N_TT_DEAD;
-	end
+	tLeftText =
+		UnitIsGhost(tUnit) and VUHDO_I18N_TT_GHOST
+		or UnitIsDead(tUnit) and VUHDO_I18N_TT_DEAD or " ";
 
-	tRightText = " ";
-	if (not tInfo["connected"]) then
-		tRightText = VUHDO_getDurationTextSince(VUHDO_getAfkDcTime(VUHDO_TT_UNIT));
-	elseif (tInfo["afk"]) then
-		tRightText = VUHDO_I18N_TT_AFK .. " " .. VUHDO_getDurationTextSince(VUHDO_getAfkDcTime(VUHDO_TT_UNIT));
-	elseif (UnitIsDND(VUHDO_TT_UNIT)) then
-		tRightText = VUHDO_I18N_TT_DND;
-	end
+	tRightText =
+		not UnitIsConnected(tUnit) and VUHDO_getDurationTextSince(VUHDO_getAfkDcTime(tUnit))
+		or UnitIsAFK(tUnit) and format("%s %s", VUHDO_I18N_TT_AFK, VUHDO_getDurationTextSince(VUHDO_getAfkDcTime(tUnit)))
+		or UnitIsDND(tUnit) and VUHDO_I18N_TT_DND or " ";
 
-	if (tLeftText ~= " " or tRightText ~= " ") then
+	if tLeftText ~= " " or tRightText ~= " " then
 		VUHDO_addTooltipLineLeft(tLeftText, VUHDO_VALUE_COLOR);
 		VUHDO_addTooltipLineRight(tRightText, VUHDO_VALUE_COLOR);
 	end
 
-	tLeftText = VUHDO_I18N_TT_LIFE .. VUHDO_getKiloText(tInfo["health"]) .. "/" .. VUHDO_getKiloText(tInfo["healthmax"]);
-	if (VUHDO_UNIT_POWER_MANA == tInfo["powertype"]) then
-		tRightText = VUHDO_I18N_TT_MANA .. VUHDO_getKiloText(tInfo["power"]) .. "/" ..
-						 VUHDO_getKiloText(tInfo["powermax"]);
-	else
-		tRightText = "";
-	end
+	tLeftText = format("%s%s/%s",
+		VUHDO_I18N_TT_LIFE, VUHDO_getKiloText(UnitHealth(tUnit)), VUHDO_getKiloText(UnitHealthMax(tUnit)));
+
+	tRightText = tonumber(UnitPowerType(tUnit) or "0") == VUHDO_UNIT_POWER_MANA
+		and format("%s%s/%s", VUHDO_I18N_TT_MANA, VUHDO_getKiloText(UnitPower(tUnit)), VUHDO_getKiloText(UnitPowerMax(tUnit)))
+		or " ";
+
 	VUHDO_addTooltipLineLeft(tLeftText, VUHDO_VALUE_COLOR, 8);
 	VUHDO_addTooltipLineRight(tRightText, VUHDO_VALUE_COLOR, 8);
 
-	if (VUHDO_SPELL_CONFIG["IS_TOOLTIP_INFO"]) then
-		tModifier = "";
-		if (IsAltKeyDown()) then
-			tModifier = tModifier .. "alt";
-		end
+	if VUHDO_SPELL_CONFIG["IS_TOOLTIP_INFO"] then
+		tModifier = VUHDO_getCurrentKeyModifierString();
 
-		if (IsControlKeyDown()) then
-			tModifier = tModifier .. "ctrl";
+		for tIndex, tButtonName in ipairs(VUHDO_MOUSE_BUTTONS) do
+			tBinding = VUHDO_getSpellTooltip(tModifier, tIndex, tUnit);
+			if #tBinding ~= 0 then
+				VUHDO_addTooltipLineLeft(format("%s%s%s", tModifier, tButtonName, tBinding), VUHDO_VALUE_COLOR, 8);
+			end
 		end
-
-		if (IsShiftKeyDown()) then
-			tModifier = tModifier .. "shift";
-		end
-
-		VUHDO_addTooltipLineLeft(tModifier .. VUHDO_I18N_TT_LEFT .. VUHDO_getSpellTooltip(tModifier, 1),
-			VUHDO_VALUE_COLOR, 8);
-		VUHDO_addTooltipLineLeft(tModifier .. VUHDO_I18N_TT_RIGHT .. VUHDO_getSpellTooltip(tModifier, 2),
-			VUHDO_VALUE_COLOR, 8);
-		VUHDO_addTooltipLineLeft(tModifier .. VUHDO_I18N_TT_MIDDLE .. VUHDO_getSpellTooltip(tModifier, 3),
-			VUHDO_VALUE_COLOR, 8);
-		VUHDO_addTooltipLineLeft(tModifier .. VUHDO_I18N_TT_BTN_4 .. VUHDO_getSpellTooltip(tModifier, 4),
-			VUHDO_VALUE_COLOR, 8);
-		VUHDO_addTooltipLineLeft(tModifier .. VUHDO_I18N_TT_BTN_5 .. VUHDO_getSpellTooltip(tModifier, 5),
-			VUHDO_VALUE_COLOR, 8);
-		VUHDO_addTooltipLineLeft(tModifier .. VUHDO_I18N_TT_WHEEL_UP .. VUHDO_getSpellTooltip(tModifier, 6),
-			VUHDO_VALUE_COLOR, 8);
-		VUHDO_addTooltipLineLeft(tModifier .. VUHDO_I18N_TT_WHEEL_DOWN .. VUHDO_getSpellTooltip(tModifier, 7),
-			VUHDO_VALUE_COLOR, 8);
-		VUHDO_addTooltipLineLeft(" ", VUHDO_VALUE_COLOR, 8);
-	else
-		VUHDO_addTooltipLineLeft("", VUHDO_VALUE_COLOR, 1);
-		VUHDO_addTooltipLineLeft("", VUHDO_VALUE_COLOR, 1);
-		VUHDO_addTooltipLineLeft("", VUHDO_VALUE_COLOR, 1);
-		VUHDO_addTooltipLineLeft("", VUHDO_VALUE_COLOR, 1);
-		VUHDO_addTooltipLineLeft("", VUHDO_VALUE_COLOR, 1);
-		VUHDO_addTooltipLineLeft("", VUHDO_VALUE_COLOR, 1);
-		VUHDO_addTooltipLineLeft("", VUHDO_VALUE_COLOR, 1);
 	end
-
-	VUHDO_addTooltipLineLeft("", VUHDO_VALUE_COLOR, 1);
-	VUHDO_addTooltipLineRight("", VUHDO_VALUE_COLOR, 1);
 
 	VUHDO_finishTooltip();
 end
 
+
+
 --
 local tPanelNum;
 local tTipConfig;
-local tUnit;
 function VUHDO_showTooltip(aButton)
 	tPanelNum = VUHDO_BUTTON_CACHE[aButton];
 	tTipConfig = VUHDO_PANEL_SETUP[tPanelNum]["TOOLTIP"];
 
-	if (not tTipConfig["show"] or VUHDO_IS_PANEL_CONFIG or (InCombatLockdown() and not tTipConfig["inFight"])) then
+	if not tTipConfig["show"]	or VUHDO_IS_PANEL_CONFIG or (InCombatLockdown() and not tTipConfig["inFight"]) then
 		return;
 	end
 
-	tUnit = VUHDO_resolveButtonUnit(aButton);
-
-	if (VUHDO_RAID[tUnit] == nil) then
-		-- Must not happen
-		return;
-	end
-
-	if (VUHDO_CONFIG["STANDARD_TOOLTIP"]) then
+	if VUHDO_CONFIG["STANDARD_TOOLTIP"] then
 		GameTooltip_SetDefaultAnchor(GameTooltip, UIParent);
-		GameTooltip:SetUnit(tUnit);
+		GameTooltip:SetUnit(aButton:GetAttribute("unit"));
 		GameTooltip:Show();
-		return;
+	else
+		VUHDO_TT_UNIT = aButton:GetAttribute("unit");
+		VUHDO_TT_PANEL_NUM = tPanelNum;
+		VUHDO_TT_BUTTON = aButton;
+		VUHDO_updateTooltip();
 	end
-
-	VUHDO_TT_UNIT = tUnit;
-	VUHDO_TT_PANEL_NUM = tPanelNum;
-	VUHDO_updateTooltip();
 end
+
+
 
 --
 function VUHDO_demoTooltip(aPanelNum)
-	if (not VUHDO_PANEL_SETUP[aPanelNum]["TOOLTIP"]["show"]) then
-		return;
-	end
+	if not VUHDO_PANEL_SETUP[aPanelNum]["TOOLTIP"]["show"] then return; end
 
-	tUnit = VUHDO_getPlayerRaidUnit();
-
-	if (VUHDO_RAID[tUnit] == nil) then
-		-- Must not happen
-		return;
-	end
-
-	VUHDO_TT_UNIT = tUnit;
+	VUHDO_TT_UNIT = "player";
 	VUHDO_TT_PANEL_NUM = aPanelNum;
 	VUHDO_TT_RESET = true;
+	local tButton = VUHDO_getHealButton(1, aPanelNum);
+	VUHDO_TT_BUTTON = (tButton ~= nil and tButton:IsShown()) and tButton or nil;
 	VUHDO_updateTooltip();
 end
 
+
+
 --
 function VUHDO_hideTooltip()
-	if (not VUHDO_IS_PANEL_CONFIG) then
-		if (VUHDO_CONFIG["STANDARD_TOOLTIP"]) then
-			GameTooltip:Hide();
-		else
-			VuhDoTooltip:Hide();
-		end
+	if not VUHDO_IS_PANEL_CONFIG then
+		if VUHDO_CONFIG["STANDARD_TOOLTIP"] then GameTooltip:Hide();
+		else VuhDoTooltip:Hide();	end
 	end
 end
 
+
 --
 function VuhDoTooltipOnMouseDown(aTooltip)
-	if (VUHDO_IS_PANEL_CONFIG and VUHDO_PANEL_SETUP[DESIGN_MISC_PANEL_NUM]["TOOLTIP"]["position"] ==
-		VUHDO_TOOLTIP_POS_CUSTOM) then
-		VUHDO_REFRESH_TOOLTIP_TIMER = 0;
+	if VUHDO_IS_PANEL_CONFIG
+		and VUHDO_PANEL_SETUP[DESIGN_MISC_PANEL_NUM]["TOOLTIP"]["position"] == VUHDO_TOOLTIP_POS_CUSTOM then
+
 		aTooltip:StartMoving();
 	end
 end
 
+
+
 --
-local tPosition;
 function VuhDoTooltipOnMouseUp(aTooltip)
 	aTooltip:StopMovingOrSizing();
 
-	local tSetup;
-	local tConfig;
 	local tX, tY, tRelative, tOrientation;
+	local tPosition = VUHDO_PANEL_SETUP[DESIGN_MISC_PANEL_NUM]["TOOLTIP"];
+	local tOrientation, _, tRelative, tX, tY = aTooltip:GetPoint();
 
-	tPosition = VUHDO_PANEL_SETUP[DESIGN_MISC_PANEL_NUM]["TOOLTIP"];
-	tOrientation, _, tRelative, tX, tY = aTooltip:GetPoint(0);
-
-	tPosition["x"] = tX;
-	tPosition["y"] = tY;
-	tPosition["point"] = tOrientation;
-	tPosition["relativePoint"] = tRelative;
+	tPosition["x"], tPosition["y"], tPosition["point"], tPosition["relativePoint"]
+		= tX, tY, tOrientation, tRelative;
 
 	VUHDO_initTooltipTimer();
 end
+

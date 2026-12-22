@@ -1,24 +1,26 @@
-## Interface: 30300
-## Title: VuhDo - Options Sirus
-## Author: EllyaS
-## Version: 2.23.12
+## Interface: 50400
+## Title: VuhDo ['vu:du:] - Options
+## Author: Iza@Gilneas
+## Version: 3.53
 ## Notes: VuhDo Options
-## Notes-ruRU: Настройки VuhDo
 ## SavedVariables: VUHDO_OPTIONS_SETTINGS
+## SavedVariablesPerCharacter: VUHDO_GLOBAL_ICONS, VUHDO_GI_SCAN_IDX
 ## DefaultState: Enabled
 ## Dependencies: VuhDo
 ## LoadOnDemand: 0
-## X-Sirus-Update: https://github.com/danilEl2/Vuhdo_Sirus.su/tree/main/VuhDoOptions
-## X-Sirus-Category: 16
 
+Libs\ChatThrottleLib\ChatThrottleLib.xml
 
 VuhDoLookAndFeel.xml
+VuhDoLookAndFeelStandardFont.xml
+VuhDoLookAndFeelStandardShare.xml
 
+VuhDoPanelConfig.xml
 VuhDoNewColorPicker.xml
+VuhDoNewOptionsGeneralAoeAdvice.xml
 VuhDoNewOptionsGeneralBasic.xml
 VuhDoNewOptionsGeneralBouquet.xml
 VuhDoNewOptionsGeneralScan.xml
-VuhDoNewOptionsGeneralIncoming.xml
 VuhDoNewOptionsGeneralThreat.xml
 VuhDoNewOptionsGeneralMisc.xml
 VuhDoNewOptionsGeneralCluster.xml
@@ -26,9 +28,9 @@ VuhDoNewOptionsGeneralIndicators.xml
 VuhDoNewOptionsGeneral.xml
 VuhDoNewOptionsSpellMouse.xml
 VuhDoNewOptionsSpellKeys.xml
+VuhDoNewOptionsSpellKeysLocal.xml
 VuhDoNewOptionsSpellFire.xml
 VuhDoNewOptionsSpellHostile.xml
-VuhDoNewOptionsSpellSmartCast.xml
 VuhDoNewOptionsSpell.xml
 VuhDoNewOptionsPanelBasic.xml
 VuhDoNewOptionsPanelSize.xml
@@ -48,6 +50,7 @@ VuhDoNewOptionsColorsStates.xml
 VuhDoNewOptionsColorsModes.xml
 VuhDoNewOptionsColorsPowers.xml
 VuhDoNewOptionsColorsRaidIcons.xml
+VuhDoNewOptionsColorsTargets.xml
 VuhDoNewOptionsColors.xml
 VuhDoNewOptionsBuffs.xml
 VuhDoNewOptionsBuffsGeneric.xml
@@ -57,9 +60,13 @@ VuhDoNewOptionsBuffsColors.xml
 VuhDoNewOptionsDebuffs.xml
 VuhDoNewOptionsDebuffsStandard.xml
 VuhDoNewOptionsDebuffsCustom.xml
+VuhDoNewOptionsDebuffsCustomVisuals.xml
 VuhDoNewOptionsTools.xml
-VuhDoNewOptionsToolsReset.xml
 VuhDoNewOptionsToolsSkins.xml
+VuhDoNewOptionsToolsKeyLayouts.xml
+VuhDoNewOptionsToolsExport.xml
+VuhDoNewOptionsToolsReset.xml
+VuhDoNewOptionsToolsShare.xml
 VuhDoNewOptionsToolsWizard.xml
 VuhDoNewOptionsMove.xml
 VuhDoNewOptionsTabbedFrame.xml

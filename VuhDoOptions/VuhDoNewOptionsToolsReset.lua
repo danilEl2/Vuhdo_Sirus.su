@@ -1,9 +1,8 @@
+local _;
+
 -- Returns a "deep" copy of a table, not deleting existent elements in aDestTable
 -- which means containing tables will be copies value-wise, not by reference
-local tIsBool;
-function VUHDO_deepCopyTableTo(aTable, aDestTable)
-	local tKey, tValue;
-
+local function VUHDO_deepCopyTableTo(aTable, aDestTable)
 	if (aDestTable == nil) then
 		aDestTable = { };
 	end
@@ -17,7 +16,7 @@ function VUHDO_deepCopyTableTo(aTable, aDestTable)
 	end
 
 	for tKey, tValue in pairs(aDestTable) do
-		tIsBool = "boolean" == type(tValue) or ("number" == type(tValue) and (tValue == 0 or tValue == 1));
+		local tIsBool = "boolean" == type(tValue) or ("number" == type(tValue) and (tValue == 0 or tValue == 1));
 
 		if (tIsBool and not aTable[tKey]) then
 			aDestTable[tKey] = aTable[tKey];
@@ -26,9 +25,6 @@ function VUHDO_deepCopyTableTo(aTable, aDestTable)
 
 	return aDestTable;
 end
-
-
-
 
 
 
@@ -85,11 +81,6 @@ end
 
 
 
-
-
-
-
-
 --
 function VUHDO_newOptionsToolsResetBuffWatchClicked()
 	VuhDoYesNoFrameText:SetText(VUHDO_I18N_RESET_BUFF_WATCH);
@@ -123,23 +114,19 @@ end
 
 
 
-
-
-
-
-
 --
-local tName;
 function VUHDO_newOptionsToolsResetDefaultBouquetsClicked()
 	VuhDoYesNoFrameText:SetText(VUHDO_I18N_RESET_DEFAULT_BOUQUETS);
 	VuhDoYesNoFrame:SetAttribute("callback",
 		function(aDecision)
 			if (VUHDO_YES == aDecision) then
+				VUHDO_DEFAULT_BOUQUETS = VUHDO_decompressIfCompressed(VUHDO_DEFAULT_BOUQUETS);
 				for tName, _ in pairs(VUHDO_DEFAULT_BOUQUETS["STORED"]) do
 					VUHDO_BOUQUETS["STORED"][tName] = nil;
 				end
 
 				VUHDO_BOUQUETS["STORED"] = VUHDO_deepCopyTableTo(VUHDO_DEFAULT_BOUQUETS["STORED"], VUHDO_BOUQUETS["STORED"]);
+				VUHDO_BOUQUETS["VERSION"] = 1;
 				ReloadUI();
 			end
 		end
@@ -165,11 +152,6 @@ end
 
 
 
-
-
-
-
-
 --
 function VUHDO_newOptionsToolsResetEverythingClicked()
 	VuhDoYesNoFrameText:SetText(VUHDO_I18N_RESET_ALL);
@@ -191,7 +173,6 @@ function VUHDO_newOptionsToolsResetEverythingClicked()
 				VUHDO_SPEC_LAYOUTS = nil;
 				VUHDO_LAST_AUTO_ARRANG = nil;
 				VUHDO_RAID = nil;
-				VUHDO_FAST_ACCESS_ACTIONS = nil;
 				VUHDO_INDICATOR_CONFIG = nil;
 				VUHDO_EVENT_TIMES = nil;
 				VUHDO_SKINS = nil;
@@ -200,20 +181,15 @@ function VUHDO_newOptionsToolsResetEverythingClicked()
 				VUHDO_MANUAL_ROLES = nil;
 				VUHDO_SPELL_LAYOUTS = nil;
 				VUHDO_USER_CLASS_COLORS = nil;
-				--VUHDO_STORED_ZONES = nil;
 				VUHDO_DEBUFF_BLACKLIST = nil;
 				VUHDO_BOUQUETS = nil;
+				VUHDO_GLOBAL_CONFIG = nil;
 				ReloadUI();
 			end
 		end
 	);
 	VuhDoYesNoFrame:Show();
 end
-
-
-
-
-
 
 
 
@@ -237,6 +213,7 @@ function VUHDO_newOptionsToolsResetLanguageClicked()
 				VUHDO_BUFF_ORDER = nil;
 				VUHDO_PROFILES = nil;
 				VUHDO_DEBUFF_BLACKLIST = nil;
+				VUHDO_GLOBAL_CONFIG = nil;
 				ReloadUI();
 			end
 		end
@@ -262,7 +239,6 @@ end
 
 
 --
-local tPanelNum;
 function VUHDO_newOptionsToolsResetPerPanelClicked()
 	VuhDoYesNoFrameText:SetText(VUHDO_I18N_RESET_PER_PANEL_SETTINGS);
 	VuhDoYesNoFrame:SetAttribute("callback",
@@ -272,6 +248,27 @@ function VUHDO_newOptionsToolsResetPerPanelClicked()
 					VUHDO_PANEL_SETUP[tPanelNum] = nil;
 				end
 
+				ReloadUI();
+			end
+		end
+	);
+	VuhDoYesNoFrame:Show();
+end
+
+
+
+--
+function VUHDO_newOptionsToolsResetSpellsClicked()
+	VuhDoYesNoFrameText:SetText(VUHDO_I18N_RESET_PER_KEY_LAYOUTS);
+	VuhDoYesNoFrame:SetAttribute("callback",
+		function(aDecision)
+			if (VUHDO_YES == aDecision) then
+				VUHDO_SPELL_ASSIGNMENTS = nil
+				VUHDO_HOSTILE_SPELL_ASSIGNMENTS = nil;
+				VUHDO_SPELLS_KEYBOARD = nil;
+				VUHDO_SPEC_LAYOUTS = nil;
+				VUHDO_SPELL_LAYOUTS = nil;
+				VUHDO_SPELL_CONFIG = nil;
 				ReloadUI();
 			end
 		end

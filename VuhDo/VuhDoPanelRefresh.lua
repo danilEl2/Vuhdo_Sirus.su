@@ -1,4 +1,6 @@
+
 -- BURST CACHE ---------------------------------------------------
+local _G = _G;
 local table = table;
 local floor = floor;
 local ipairs = ipairs;
@@ -8,7 +10,6 @@ local VUHDO_CONFIG;
 local VUHDO_PANEL_SETUP;
 local VUHDO_RAID;
 
-local VUHDO_getHeader;
 local VUHDO_getHeaderPos;
 local VUHDO_customizeHeader;
 local VUHDO_getDynamicModelArray;
@@ -24,96 +25,73 @@ local VUHDO_getOrCreateHealButton;
 local VUHDO_updateAllCustomDebuffs;
 local VUHDO_getHeaderWidth;
 local VUHDO_initAllEventBouquets;
-local VUHDO_getActionPanel;
+local VUHDO_getActionPanelOrStub;
 local VUHDO_isPanelPopulated;
 local VUHDO_updateAllRaidBars;
 local VUHDO_isTableHeaderOrFooter;
+local VUHDO_fixFrameLevels;
+local VUHDO_resetNameTextCache;
+local VUHDO_reloadRaidMembers;
+local VUHDO_isPanelVisible;
+local VUHDO_positionHealButton;
+local VUHDO_positionTableHeaders;
 
-function VUHDO_panelRefreshInitBurst()
-	VUHDO_CONFIG = VUHDO_GLOBAL["VUHDO_CONFIG"];
-	VUHDO_PANEL_SETUP = VUHDO_GLOBAL["VUHDO_PANEL_SETUP"];
-	VUHDO_RAID = VUHDO_GLOBAL["VUHDO_RAID"];
+local sLastDebuffIcon;
+local sShowPanels;
 
-	VUHDO_getHeader = VUHDO_GLOBAL["VUHDO_getHeader"];
-	VUHDO_getHeaderPos = VUHDO_GLOBAL["VUHDO_getHeaderPos"];
-	VUHDO_customizeHeader = VUHDO_GLOBAL["VUHDO_customizeHeader"];
-	VUHDO_getDynamicModelArray = VUHDO_GLOBAL["VUHDO_getDynamicModelArray"];
-	VUHDO_getGroupMembersSorted = VUHDO_GLOBAL["VUHDO_getGroupMembersSorted"];
-	VUHDO_getHealButton = VUHDO_GLOBAL["VUHDO_getHealButton"];
-	VUHDO_getHealButtonPos = VUHDO_GLOBAL["VUHDO_getHealButtonPos"];
-	VUHDO_setupAllHealButtonAttributes = VUHDO_GLOBAL["VUHDO_setupAllHealButtonAttributes"];
-	VUHDO_isDifferentButtonPoint = VUHDO_GLOBAL["VUHDO_isDifferentButtonPoint"];
-	VUHDO_addUnitButton = VUHDO_GLOBAL["VUHDO_addUnitButton"];
-	VUHDO_getTargetButton = VUHDO_GLOBAL["VUHDO_getTargetButton"];
-	VUHDO_getTotButton = VUHDO_GLOBAL["VUHDO_getTotButton"];
-	VUHDO_getOrCreateHealButton = VUHDO_GLOBAL["VUHDO_getOrCreateHealButton"];
-	VUHDO_updateAllCustomDebuffs = VUHDO_GLOBAL["VUHDO_updateAllCustomDebuffs"];
-	VUHDO_getHeaderWidth = VUHDO_GLOBAL["VUHDO_getHeaderWidth"];
-	VUHDO_initAllEventBouquets = VUHDO_GLOBAL["VUHDO_initAllEventBouquets"];
-	VUHDO_getActionPanel = VUHDO_GLOBAL["VUHDO_getActionPanel"];
-	VUHDO_isPanelPopulated = VUHDO_GLOBAL["VUHDO_isPanelPopulated"];
-	VUHDO_updateAllRaidBars = VUHDO_GLOBAL["VUHDO_updateAllRaidBars"];
-	VUHDO_isTableHeaderOrFooter = VUHDO_GLOBAL["VUHDO_isTableHeaderOrFooter"];
+function VUHDO_panelRefreshInitLocalOverrides()
+	VUHDO_CONFIG = _G["VUHDO_CONFIG"];
+	VUHDO_PANEL_SETUP = _G["VUHDO_PANEL_SETUP"];
+	VUHDO_RAID = _G["VUHDO_RAID"];
+
+	VUHDO_getHeaderPos = _G["VUHDO_getHeaderPos"];
+	VUHDO_customizeHeader = _G["VUHDO_customizeHeader"];
+	VUHDO_getDynamicModelArray = _G["VUHDO_getDynamicModelArray"];
+	VUHDO_getGroupMembersSorted = _G["VUHDO_getGroupMembersSorted"];
+	VUHDO_getHealButton = _G["VUHDO_getHealButton"];
+	VUHDO_getHealButtonPos = _G["VUHDO_getHealButtonPos"];
+	VUHDO_setupAllHealButtonAttributes = _G["VUHDO_setupAllHealButtonAttributes"];
+	VUHDO_isDifferentButtonPoint = _G["VUHDO_isDifferentButtonPoint"];
+	VUHDO_addUnitButton = _G["VUHDO_addUnitButton"];
+	VUHDO_getTargetButton = _G["VUHDO_getTargetButton"];
+	VUHDO_getTotButton = _G["VUHDO_getTotButton"];
+	VUHDO_getOrCreateHealButton = _G["VUHDO_getOrCreateHealButton"];
+	VUHDO_updateAllCustomDebuffs = _G["VUHDO_updateAllCustomDebuffs"];
+	VUHDO_getHeaderWidth = _G["VUHDO_getHeaderWidth"];
+	VUHDO_initAllEventBouquets = _G["VUHDO_initAllEventBouquets"];
+	VUHDO_getActionPanelOrStub = _G["VUHDO_getActionPanelOrStub"];
+	VUHDO_isPanelPopulated = _G["VUHDO_isPanelPopulated"];
+	VUHDO_updateAllRaidBars = _G["VUHDO_updateAllRaidBars"];
+	VUHDO_isTableHeaderOrFooter = _G["VUHDO_isTableHeaderOrFooter"];
+	VUHDO_fixFrameLevels = _G["VUHDO_fixFrameLevels"];
+	VUHDO_resetNameTextCache = _G["VUHDO_resetNameTextCache"];
+	VUHDO_reloadRaidMembers = _G["VUHDO_reloadRaidMembers"];
+	VUHDO_isPanelVisible = _G["VUHDO_isPanelVisible"];
+	VUHDO_positionHealButton = _G["VUHDO_positionHealButton"];
+	VUHDO_positionTableHeaders = _G["VUHDO_positionTableHeaders"];
+	if (VUHDO_CONFIG["DEBUFF_TOOLTIP"]) then
+		sLastDebuffIcon = VUHDO_CONFIG["CUSTOM_DEBUFF"]["max_num"] + 39;
+	else
+		sLastDebuffIcon = -1;
+	end
+	sShowPanels = VUHDO_CONFIG["SHOW_PANELS"];
 end
 -- BURST CACHE ---------------------------------------------------
 
+
+
 --
-local tModels, tEmptyModel;
 local function VUHDO_hasPanelButtons(aPanelNum)
-	if (not VUHDO_CONFIG["SHOW_PANELS"] or not VUHDO_IS_SHOWN_BY_GROUP) then
+	if not sShowPanels or not VUHDO_IS_SHOWN_BY_GROUP then
 		return false;
 	end
 
-	tModels = VUHDO_PANEL_DYN_MODELS[aPanelNum] or tEmptyModel;
-	return #tModels > 0;
+	return #VUHDO_PANEL_DYN_MODELS[aPanelNum] > 0;
 end
 
---
-local tCnt;
-local tHeader;
-local tX, tY;
-local tHeaderWidth;
-local tModel;
-local tAnzCols;
-local tWidth;
-local function VUHDO_refreshPositionTableHeaders(aPanel, aPanelNum)
 
-	tHeaderWidth = 1 - (VUHDO_PANEL_SETUP[aPanelNum]["SCALING"]["headerWidth"] * 0.01);
-	tModel = VUHDO_PANEL_DYN_MODELS[aPanelNum];
-	tWidth = VUHDO_getHeaderWidth(aPanelNum);
-
-	if (VUHDO_isTableHeaderOrFooter(aPanelNum)) then
-		tAnzCols = #tModel;
-
-		if (tAnzCols > 15) then -- VUHDO_MAX_GROUPS_PER_PANEL
-			tAnzCols = 15; -- VUHDO_MAX_GROUPS_PER_PANEL
-		end
-	else
-		tAnzCols = 0;
-	end
-
-	for tCnt = 1, tAnzCols do
-		tHeader = VUHDO_getHeader(tCnt, aPanelNum);
-		tX, tY = VUHDO_getHeaderPos(tCnt, aPanelNum);
-		tX = floor(tX + tWidth * 0.5 * tHeaderWidth);
-
-		if (VUHDO_isDifferentButtonPoint(tHeader, tX, -tY)) then
-			tHeader:SetPoint("TOPLEFT", aPanel:GetName(), "TOPLEFT", tX, -tY);
-		end
-
-		VUHDO_customizeHeader(tHeader, aPanelNum, tModel[tCnt]);
-		tHeader:Show();
-	end
-
-	for tCnt = tAnzCols + 1, 15 do -- VUHDO_MAX_GROUPS_PER_PANEL
-		VUHDO_getHeader(tCnt, aPanelNum):Hide();
-	end
-end
 
 --
-local tModelIndex;
-local tCnt;
-local tGroupIdx;
 local tColIdx;
 local tButtonIdx;
 local tModels;
@@ -122,9 +100,8 @@ local tPanelName;
 local tSetup;
 local tX, tY;
 local tButton;
-local tUnit;
 local tGroupArray;
-local tModelId;
+local tDebuffFrame;
 local function VUHDO_refreshPositionAllHealButtons(aPanel, aPanelNum)
 	tSetup = VUHDO_PANEL_SETUP[aPanelNum];
 	tModels = VUHDO_getDynamicModelArray(aPanelNum);
@@ -141,98 +118,119 @@ local function VUHDO_refreshPositionAllHealButtons(aPanel, aPanelNum)
 
 			tButton = VUHDO_getOrCreateHealButton(tButtonIdx, aPanelNum);
 			tButtonIdx = tButtonIdx + 1;
-			if (tButtonIdx > 51) then -- VUHDO_MAX_BUTTONS_PANEL
-				return;
-			end
 
-			tX, tY = VUHDO_getHealButtonPos(tColIdx, tGroupIdx, aPanelNum);
-			if (VUHDO_isDifferentButtonPoint(tButton, tX, -tY)) then
-				tButton:SetPoint("TOPLEFT", tPanelName, "TOPLEFT", tX, -tY);
-			end
-
-			if (tButton["raidid"] ~= tUnit) then
-				VUHDO_setupAllHealButtonAttributes(tButton, tUnit, false, 70 == tModelId, false); -- VUHDO_ID_VEHICLES
+			if tButton["raidid"] ~= tUnit then
+				VUHDO_setupAllHealButtonAttributes(tButton, tUnit, false, 70 == tModelId, false, false); -- VUHDO_ID_VEHICLES
+				for tCnt = 40, sLastDebuffIcon do
+					tDebuffFrame = VUHDO_getBarIconFrame(tButton, tCnt);
+					if tDebuffFrame then
+						VUHDO_setupAllHealButtonAttributes(tDebuffFrame, tUnit, false, 70 == tModelId, false, true); -- VUHDO_ID_VEHICLES
+					end
+				end
 				VUHDO_setupAllTargetButtonAttributes(VUHDO_getTargetButton(tButton), tUnit);
 				VUHDO_setupAllTotButtonAttributes(VUHDO_getTotButton(tButton), tUnit);
 			end
 
-			VUHDO_addUnitButton(tButton);
-			tButton:Show();
+			tX, tY = VUHDO_getHealButtonPos(tColIdx, tGroupIdx, aPanelNum);
+			if VUHDO_isDifferentButtonPoint(tButton, tX, -tY) then
+				tButton:Hide();-- for clearing secure handler mouse wheel bindings
+				tButton:SetPoint("TOPLEFT", tPanelName, "TOPLEFT", tX, -tY);
+			end
+
+			VUHDO_addUnitButton(tButton, aPanelNum);
+			if not tButton:IsShown() then tButton:Show(); end -- Wg. Secure handlers?
+
+			-- Bei Profil-Wechseln existiert der Button schon, hat aber die falsche Größe
+			VUHDO_positionHealButton(tButton, tSetup["SCALING"]);
 		end
 
 		tColIdx = tColIdx + 1;
 	end
 
-	for tCnt = tButtonIdx, 51 do -- VUHDO_MAX_BUTTONS_PANEL
-		tButton = VUHDO_getHealButton(tCnt, aPanelNum);
-		if (tButton == nil) then
-			break
-		end
+	while true do
+		tButton = VUHDO_getHealButton(tButtonIdx, aPanelNum);
+		if not tButton then break; end
+
 		tButton["raidid"] = nil;
-		tButton["target"] = nil;
 		tButton:SetAttribute("unit", nil);
 		tButton:Hide();
+		tButtonIdx = tButtonIdx + 1;
 	end
 end
 
+
+
 --
-local tHeight;
 local function VUHDO_refreshInitPanel(aPanel, aPanelNum)
-	tHeight = VUHDO_getHealPanelHeight(aPanelNum);
-	if (tHeight < 30) then
-		tHeight = 30;
-	end
-	aPanel:SetHeight(tHeight);
+	aPanel:SetHeight(VUHDO_getHealPanelHeight(aPanelNum));
 	aPanel:SetWidth(VUHDO_getHealPanelWidth(aPanelNum));
 	aPanel:StopMovingOrSizing();
 	aPanel["isMoving"] = false;
 end
 
+
+
 --
 local tPanel;
 local function VUHDO_refreshPanel(aPanelNum)
-	if (VUHDO_hasPanelButtons(aPanelNum)) then
-		tPanel = VUHDO_getActionPanel(aPanelNum);
+	tPanel = VUHDO_getOrCreateActionPanel(aPanelNum);
+
+	if VUHDO_hasPanelButtons(aPanelNum) then
 		tPanel:Show();
 
 		VUHDO_refreshInitPanel(tPanel, aPanelNum);
-		VUHDO_refreshPositionTableHeaders(tPanel, aPanelNum);
+		VUHDO_positionTableHeaders(tPanel, aPanelNum);
 	end
 
 	-- Even if model is not in panel, we need to refresh VUHDO_UNIT_BUTTONS
-	if (VUHDO_isPanelPopulated(aPanelNum)) then
-		tPanel = VUHDO_getActionPanel(aPanelNum);
+	if VUHDO_isPanelPopulated(aPanelNum) then
 		VUHDO_refreshPositionAllHealButtons(tPanel, aPanelNum);
+		VUHDO_fixFrameLevels(false, tPanel, 2, tPanel:GetChildren());
 	end
 end
 
+
+
 --
-local tCnt;
-local tPanel;
 local function VUHDO_refreshAllPanels()
 	for tCnt = 1, 10 do -- VUHDO_MAX_PANELS
-		if (VUHDO_isPanelVisible(tCnt)) then
+		if VUHDO_isPanelVisible(tCnt) then
 			VUHDO_refreshPanel(tCnt);
 		else
-			VUHDO_getActionPanel(tCnt):Hide();
+			VUHDO_getActionPanelOrStub(tCnt):Hide();
 		end
 	end
 
 	VUHDO_updateAllRaidBars();
+	VUHDO_updatePanelVisibility();
 	VuhDoGcdStatusBar:Hide();
 end
+
+
+
+--
+function VUHDO_refreshUiNoMembers()
+	VUHDO_resetNameTextCache();
+	twipe(VUHDO_UNIT_BUTTONS);
+	twipe(VUHDO_UNIT_BUTTONS_PANEL);
+	VUHDO_refreshAllPanels();
+	VUHDO_updateAllCustomDebuffs(true);
+	if VUHDO_INTERNAL_TOGGLES[22] then -- VUHDO_UPDATE_UNIT_TARGET
+		VUHDO_rebuildTargets();
+	end
+	VUHDO_initAllEventBouquets();
+	VUHDO_resetDebuffIconDispenser();
+end
+local VUHDO_refreshUiNoMembers = VUHDO_refreshUiNoMembers;
+
+
 
 --
 function VUHDO_refreshUI()
 	VUHDO_IS_RELOADING = true;
+
 	VUHDO_reloadRaidMembers();
-	VUHDO_resetNameTextCache();
-	twipe(VUHDO_UNIT_BUTTONS);
-	VUHDO_refreshAllPanels();
-	VUHDO_updateAllCustomDebuffs(true);
-	if (VUHDO_INTERNAL_TOGGLES[22]) then -- VUHDO_UPDATE_UNIT_TARGET
-		VUHDO_rebuildTargets();
-	end
-	VUHDO_initAllEventBouquets();
+	VUHDO_refreshUiNoMembers();
+
 	VUHDO_IS_RELOADING = false;
 end

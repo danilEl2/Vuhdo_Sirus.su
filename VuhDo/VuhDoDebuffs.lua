@@ -1,15 +1,19 @@
-local VUHDO_CUSTOM_DEBUFF_LIST = {};
-local VUHDO_UNIT_CUSTOM_DEBUFFS = {};
-local VUHDO_LAST_UNIT_DEBUFFS = {};
-local VUHDO_CHOSEN_DEBUFF_INFO = {};
-local VUHDO_DEBUFF_ABILITIES = {};
-local VUHDO_UNIT_DEBUFF_SCHOOLS = {};
-local VUHDO_PLAYER_ABILITIES = {};
+local huge = math.huge;
 
-local VUHDO_IGNORE_DEBUFFS_BY_CLASS = {};
-local VUHDO_IGNORE_DEBUFFS_NO_HARM = {};
-local VUHDO_IGNORE_DEBUFFS_MOVEMENT = {};
-local VUHDO_IGNORE_DEBUFFS_DURATION = {};
+
+
+local VUHDO_CUSTOM_DEBUFF_CONFIG = { };
+local VUHDO_UNIT_CUSTOM_DEBUFFS = { };
+setmetatable(VUHDO_UNIT_CUSTOM_DEBUFFS, VUHDO_META_NEW_ARRAY);
+local VUHDO_LAST_UNIT_DEBUFFS = { };
+local VUHDO_PLAYER_ABILITIES = { };
+
+
+
+local VUHDO_IGNORE_DEBUFFS_BY_CLASS = { };
+local VUHDO_IGNORE_DEBUFF_NAMES = { };
+
+
 
 --
 local VUHDO_DEBUFF_TYPES = {
@@ -19,32 +23,28 @@ local VUHDO_DEBUFF_TYPES = {
 	["Curse"] = VUHDO_DEBUFF_TYPE_CURSE
 };
 
+
+
+
 VUHDO_DEBUFF_BLACKLIST = {
-	[GetSpellInfo(69127)] = true, -- Chill of the Throne (stï¿½ndiger debuff)
-	[GetSpellInfo(57724)] = true, -- Sated
-	[GetSpellInfo(71328)] = true -- Dungeon Cooldown
+	[GetSpellInfo(69127)] = true, -- MOP okay Chill of the Throne (ständiger debuff)
+	[GetSpellInfo(57724)] = true, -- MOP okay Sated
+	[GetSpellInfo(71328)] = true  -- MOP okay Dungeon Cooldown
 }
 
-local VUHDO_CUSTOM_BUFF_BLACKLIST = {
-	[GetSpellInfo(67847)] = true -- Expose Weakness ist ein Boss-Debuff und gleichzeitig ein Jï¿½ger-Buff
-}
 
-local VUHDO_INIT_UNIT_DEBUFF_SCHOOLS = {
-	[VUHDO_DEBUFF_TYPE_POISON] = {},
-	[VUHDO_DEBUFF_TYPE_DISEASE] = {},
-	[VUHDO_DEBUFF_TYPE_MAGIC] = {},
-	[VUHDO_DEBUFF_TYPE_CURSE] = {}
-};
+
+
 
 -- BURST CACHE ---------------------------------------------------
 
 local VUHDO_CONFIG;
 local VUHDO_RAID;
 local VUHDO_PANEL_SETUP;
-local VUHDO_DEBUFF_COLORS = {}
+local VUHDO_DEBUFF_COLORS = { };
 
 local VUHDO_shouldScanUnit;
-local VUHDO_DEBUFF_BLACKLIST = {};
+local VUHDO_DEBUFF_BLACKLIST = { };
 
 local UnitDebuff = UnitDebuff;
 local UnitBuff = UnitBuff;
@@ -54,161 +54,128 @@ local PlaySoundFile = PlaySoundFile;
 local InCombatLockdown = InCombatLockdown;
 local twipe = table.wipe;
 local pairs = pairs;
-local _ = _;
+local _;
+local tostring = tostring;
 
-local sIsRemoveableOnly;
+local sIsNotRemovableOnly;
+local sIsNotRemoveableOnlyIcons;
 local sIsUseDebuffIcon;
+local sIsUseDebuffIconBossOnly;
 local sIsMiBuColorsInFight;
 local sStdDebuffSound;
-local sDebuffWarnRangeOnly;
+local sAllDebuffSettings;
+local sEmpty = { };
+--local sColorArray = nil;
 
-function VUHDO_debuffsInitBurst()
-	VUHDO_CONFIG = VUHDO_GLOBAL["VUHDO_CONFIG"];
-	VUHDO_RAID = VUHDO_GLOBAL["VUHDO_RAID"];
-	VUHDO_PANEL_SETUP = VUHDO_GLOBAL["VUHDO_PANEL_SETUP"];
-	VUHDO_DEBUFF_BLACKLIST = VUHDO_GLOBAL["VUHDO_DEBUFF_BLACKLIST"];
+function VUHDO_debuffsInitLocalOverrides()
+	VUHDO_CONFIG = _G["VUHDO_CONFIG"];
+	VUHDO_RAID = _G["VUHDO_RAID"];
+	VUHDO_PANEL_SETUP = _G["VUHDO_PANEL_SETUP"];
+	VUHDO_DEBUFF_BLACKLIST = _G["VUHDO_DEBUFF_BLACKLIST"];
 
-	VUHDO_shouldScanUnit = VUHDO_GLOBAL["VUHDO_shouldScanUnit"];
+	VUHDO_shouldScanUnit = _G["VUHDO_shouldScanUnit"];
 
-	sIsRemoveableOnly = VUHDO_CONFIG["DETECT_DEBUFFS_REMOVABLE_ONLY"];
+	sIsNotRemovableOnly = not VUHDO_CONFIG["DETECT_DEBUFFS_REMOVABLE_ONLY"];
+	sIsNotRemoveableOnlyIcons = not VUHDO_CONFIG["DETECT_DEBUFFS_REMOVABLE_ONLY_ICONS"];
 	sIsUseDebuffIcon = VUHDO_PANEL_SETUP["BAR_COLORS"]["useDebuffIcon"];
+	sIsUseDebuffIconBossOnly = VUHDO_PANEL_SETUP["BAR_COLORS"]["useDebuffIconBossOnly"];
 	sIsMiBuColorsInFight = VUHDO_BUFF_SETTINGS["CONFIG"]["BAR_COLORS_IN_FIGHT"];
 	sStdDebuffSound = VUHDO_CONFIG["SOUND_DEBUFF"];
-	sDebuffWarnRangeOnly = VUHDO_CONFIG["DEBUFF_WARN_RANGE_ONLY"];
 	sAllDebuffSettings = VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"];
 	VUHDO_DEBUFF_COLORS = {
 		[1] = VUHDO_PANEL_SETUP["BAR_COLORS"]["DEBUFF1"],
 		[2] = VUHDO_PANEL_SETUP["BAR_COLORS"]["DEBUFF2"],
 		[3] = VUHDO_PANEL_SETUP["BAR_COLORS"]["DEBUFF3"],
 		[4] = VUHDO_PANEL_SETUP["BAR_COLORS"]["DEBUFF4"],
-		[6] = VUHDO_PANEL_SETUP["BAR_COLORS"]["DEBUFF6"]
+		[6] = VUHDO_PANEL_SETUP["BAR_COLORS"]["DEBUFF6"],
 	};
+
+	--[[if not sColorArray then
+		sColorArray = { };
+		for tCnt = 1, 40 do
+			sColorArray[tCnt] = { };
+		end
+	end]]
 end
 
 ----------------------------------------------------
 
---
-local tEmptyChosen = {nil, 0, 0, 0};
-function VUHDO_getChosenDebuffInfo(aUnit)
-	return VUHDO_CHOSEN_DEBUFF_INFO[aUnit] or tEmptyChosen;
-end
 
---
-local tCopies = {};
-local tIndex = 0;
-local tIsRevolvInit = true;
-local function VUHDO_copyColorRevolving()
-	tIndex = tIndex + 1;
-	if (tIndex > 40) then
-		tIndex = 1;
-		tIsRevolvInit = false;
-	end
-	if (tIsRevolvInit) then
-		tCopies[tIndex] = {};
-	else
-		twipe(tCopies[tIndex]);
-	end
-
-	return tCopies[tIndex];
-end
-
---
-local function VUHDO_formColor(aColor)
-	if (aColor["useText"]) then
-		aColor["TR"], aColor["TG"], aColor["TB"] = aColor["TR"] or 0, aColor["TG"] or 0, aColor["TB"] or 0;
-	end
-	if (aColor["useBackground"]) then
-		aColor["R"], aColor["G"], aColor["B"] = aColor["R"] or 0, aColor["G"] or 0, aColor["B"] or 0;
-	end
-
-	aColor["TO"], aColor["O"] = aColor["TO"] or 1, aColor["O"] or 1;
-	return aColor;
-end
 
 --
 local function VUHDO_copyColorTo(aSource, aDest)
 	aDest["R"], aDest["G"], aDest["B"] = aSource["R"], aSource["G"], aSource["B"];
 	aDest["TR"], aDest["TG"], aDest["TB"] = aSource["TR"], aSource["TG"], aSource["TB"];
 	aDest["O"], aDest["TO"] = aSource["O"], aSource["TO"];
-	aDest["useText"], aDest["useBackground"], aDest["useOpacity"] = aSource["useText"], aSource["useBackground"],
-		aSource["useOpacity"];
+	aDest["useText"], aDest["useBackground"], aDest["useOpacity"] = aSource["useText"], aSource["useBackground"], aSource["useOpacity"];
 	return aDest;
 end
+
+
 
 --
 local tSourceColor;
 local tDebuffSettings;
 local tDebuff;
-local function _VUHDO_getDebuffColor(anInfo, aNewColor)
-	tDebuff = anInfo["debuff"];
+local tColor = { };
+local tEmpty = { };
+function _VUHDO_getDebuffColor(anInfo)
 
-	if (anInfo["charmed"]) then
-		return VUHDO_copyColorTo(VUHDO_PANEL_SETUP["BAR_COLORS"]["CHARMED"], aNewColor);
-	elseif (anInfo["mibucateg"] == nil and (tDebuff or 0) == 0) then -- VUHDO_DEBUFF_TYPE_NONE
-		return aNewColor;
+	if anInfo["charmed"] then	return VUHDO_PANEL_SETUP["BAR_COLORS"]["CHARMED"]; end
+
+	tDebuff = anInfo["debuff"];
+	if not anInfo["mibucateg"] and (tDebuff or 0) == 0 then return tEmpty; end-- VUHDO_DEBUFF_TYPE_NONE
+
+	if (tDebuff or 6) ~= 6 and VUHDO_DEBUFF_COLORS[tDebuff] then -- VUHDO_DEBUFF_TYPE_CUSTOM
+		return VUHDO_DEBUFF_COLORS[tDebuff];
 	end
 
 	tDebuffSettings = sAllDebuffSettings[anInfo["debuffName"]];
-
-	if ((tDebuff or 6) ~= 6 and VUHDO_DEBUFF_COLORS[tDebuff] ~= nil) then -- VUHDO_DEBUFF_TYPE_CUSTOM
-		return VUHDO_copyColorTo(VUHDO_DEBUFF_COLORS[tDebuff], aNewColor);
-	elseif (tDebuff == 6 and tDebuffSettings ~= nil -- VUHDO_DEBUFF_TYPE_CUSTOM
-	and tDebuffSettings["isColor"] and tDebuffSettings["color"] ~= nil) then
+	if tDebuff == 6 and tDebuffSettings ~= nil -- VUHDO_DEBUFF_TYPE_CUSTOM
+		and tDebuffSettings["isColor"] and tDebuffSettings["color"] ~= nil then
 		tSourceColor = tDebuffSettings["color"];
+		twipe(tColor);
 
-		if (VUHDO_DEBUFF_COLORS[6]["useBackground"]) then
-			aNewColor["useBackground"] = true;
-			aNewColor["R"], aNewColor["G"], aNewColor["B"], aNewColor["O"] = tSourceColor["R"], tSourceColor["G"],
-				tSourceColor["B"], tSourceColor["O"];
+		if VUHDO_DEBUFF_COLORS[6]["useBackground"] then
+			tColor["R"], tColor["G"], tColor["B"], tColor["O"], tColor["useBackground"] = tSourceColor["R"], tSourceColor["G"], tSourceColor["B"], tSourceColor["O"], true;
 		end
 
-		if (VUHDO_DEBUFF_COLORS[6]["useText"]) then
-			aNewColor["useText"] = true;
-			aNewColor["TR"], aNewColor["TG"], aNewColor["TB"], aNewColor["TO"] = tSourceColor["TR"], tSourceColor["TG"],
-				tSourceColor["TB"], tSourceColor["TO"];
+		if VUHDO_DEBUFF_COLORS[6]["useText"] then
+			tColor["TR"], tColor["TG"], tColor["TB"], tColor["TO"], tColor["useText"] = tSourceColor["TR"], tSourceColor["TG"], tSourceColor["TB"], tSourceColor["TO"], true;
 		end
 
-		return aNewColor;
+		return tColor;
 	end
 
-	if (anInfo["mibucateg"] == nil or VUHDO_BUFF_SETTINGS[anInfo["mibucateg"]] == nil) then
-		return aNewColor;
-	end
+	if not anInfo["mibucateg"] or not VUHDO_BUFF_SETTINGS[anInfo["mibucateg"]] then	return tEmpty; end
 
 	tSourceColor = VUHDO_BUFF_SETTINGS[anInfo["mibucateg"]]["missingColor"];
-	if (VUHDO_BUFF_SETTINGS["CONFIG"]["BAR_COLORS_TEXT"]) then
-		aNewColor["useText"] = true;
-		aNewColor["TR"], aNewColor["TG"], aNewColor["TB"], aNewColor["TO"] = tSourceColor["TR"], tSourceColor["TG"],
-			tSourceColor["TB"], tSourceColor["TO"];
+	twipe(tColor);
+	if VUHDO_BUFF_SETTINGS["CONFIG"]["BAR_COLORS_TEXT"] then
+		tColor["useText"], tColor["TR"], tColor["TG"], tColor["TB"], tColor["TO"] = true, tSourceColor["TR"], tSourceColor["TG"], tSourceColor["TB"], tSourceColor["TO"];
 	end
 
-	if (VUHDO_BUFF_SETTINGS["CONFIG"]["BAR_COLORS_BACKGROUND"]) then
-		aNewColor["useBackground"] = true;
-		aNewColor["R"], aNewColor["G"], aNewColor["B"], aNewColor["O"] = tSourceColor["R"], tSourceColor["G"],
-			tSourceColor["B"], tSourceColor["O"];
+	if VUHDO_BUFF_SETTINGS["CONFIG"]["BAR_COLORS_BACKGROUND"] then
+		tColor["useBackground"], tColor["R"], tColor["G"], tColor["B"], tColor["O"] = true, tSourceColor["R"], tSourceColor["G"], tSourceColor["B"], tSourceColor["O"];
 	end
 
-	return aNewColor;
+	return tColor;
 end
 
+
+
 --
-local tColor;
+local tCopy = { };
 function VUHDO_getDebuffColor(anInfo)
-	return VUHDO_formColor(_VUHDO_getDebuffColor(anInfo, VUHDO_copyColorRevolving()));
+	return VUHDO_copyColorTo(_VUHDO_getDebuffColor(anInfo), tCopy);
 end
 
---
-local tEmpty = {};
-local function VUHDO_isDebuffRelevant(aDebuffName, aClass)
-	return not VUHDO_IGNORE_DEBUFFS_NO_HARM[aDebuffName] and not VUHDO_IGNORE_DEBUFFS_MOVEMENT[aDebuffName] and
-			   not VUHDO_IGNORE_DEBUFFS_DURATION[aDebuffName] and
-			   not (VUHDO_IGNORE_DEBUFFS_BY_CLASS[aClass or ""] or tEmpty)[aDebuffName];
-end
+
 
 --
 local tNextSoundTime = 0;
 local function VUHDO_playDebuffSound(aSound)
-	if ((aSound or "") == "" or GetTime() < tNextSoundTime) then
+	if (aSound or "") == "" or GetTime() < tNextSoundTime then
 		return;
 	end
 
@@ -216,263 +183,327 @@ local function VUHDO_playDebuffSound(aSound)
 	tNextSoundTime = GetTime() + 2;
 end
 
+
+
 --
-local tSetColor, tSetIcon;
-local tIconsSet = {};
-local tDebuffInfo;
-local tInfo;
-local tDebuffName, tSoundDebuff;
-local tSound;
-local tIsStandardDebuff;
-local tChosenInfo;
-local tCnt;
-local tRemaining;
-local tSchool, tAllSchools;
-local tEmptyCustomDebuf = {};
-local tAbility;
-local tDebuff;
-local tChosen;
-local tName, tIcon, tStacks, tType, tDuration, tExpiry;
-function VUHDO_determineDebuff(aUnit, aClassName)
-	tInfo = VUHDO_RAID[aUnit];
-	if (tInfo == nil) then
-		return 0, ""; -- VUHDO_DEBUFF_TYPE_NONE
-	elseif (VUHDO_CONFIG_SHOW_RAID) then
-		return tInfo["debuff"], tInfo["debuffName"];
-	end
-
-	if (VUHDO_UNIT_CUSTOM_DEBUFFS[aUnit] == nil) then
-		VUHDO_UNIT_CUSTOM_DEBUFFS[aUnit] = {};
-	end
-
-	if (VUHDO_CHOSEN_DEBUFF_INFO[aUnit] == nil) then
-		VUHDO_CHOSEN_DEBUFF_INFO[aUnit] = {nil, 0, 0, 0};
-		tChosenInfo = VUHDO_CHOSEN_DEBUFF_INFO[aUnit];
+local tIconIndex = 0;
+local tIconArray;
+local tIconArrayDispenser = { };
+local function VUHDO_getOrCreateIconArray(anIcon, aExpiry, aStacks, aDuration, anIsBuff)
+	tIconIndex = tIconIndex + 1;
+	if #tIconArrayDispenser < tIconIndex then
+		tIconArray = { anIcon, aExpiry, aStacks, aDuration, anIsBuff };
+		tIconArrayDispenser[tIconIndex] = tIconArray;
 	else
-		tChosenInfo = VUHDO_CHOSEN_DEBUFF_INFO[aUnit];
-		tChosenInfo[1], tChosenInfo[2], tChosenInfo[3], tChosenInfo[4] = nil, nil, 0, 0;
+		tIconArray = tIconArrayDispenser[tIconIndex];
+		tIconArray[1], tIconArray[2], tIconArray[3], tIconArray[4], tIconArray[5]
+			= anIcon, aExpiry, aStacks, aDuration, anIsBuff;
 	end
 
-	if (VUHDO_UNIT_DEBUFF_SCHOOLS[aUnit] == nil) then
-		VUHDO_UNIT_DEBUFF_SCHOOLS[aUnit] = {
-			[1] = {},
-			[2] = {},
-			[3] = {},
-			[4] = {} -- VUHDO_DEBUFF_TYPE_POISON, VUHDO_DEBUFF_TYPE_DISEASE, VUHDO_DEBUFF_TYPE_MAGIC, VUHDO_DEBUFF_TYPE_CURSE
+	return tIconArray;
+end
+
+
+
+--
+function VUHDO_resetDebuffIconDispenser()
+	twipe(tIconArrayDispenser);
+	tIconIndex = 0;
+end
+
+
+
+--
+local VUHDO_UNIT_DEBUFF_INFOS = { };
+setmetatable(VUHDO_UNIT_DEBUFF_INFOS, {
+	__index = function(aTable, aKey)
+	  local tValue = {
+			["CHOSEN"] = { [1] = nil, [2] = 0 },
+			[VUHDO_DEBUFF_TYPE_POISON] = { },
+			[VUHDO_DEBUFF_TYPE_DISEASE] = { },
+			[VUHDO_DEBUFF_TYPE_MAGIC] = { },
+			[VUHDO_DEBUFF_TYPE_CURSE] = { },
 		};
-		tAllSchools = VUHDO_UNIT_DEBUFF_SCHOOLS[aUnit];
-	else
-		tAllSchools = VUHDO_UNIT_DEBUFF_SCHOOLS[aUnit];
-		tAllSchools[1][2], tAllSchools[2][2], tAllSchools[3][2], tAllSchools[4][2] = nil, nil, nil, nil;
+
+		rawset(aTable, aKey, tValue);
+		return tValue;
 	end
+});
 
-	if (tInfo["missbuff"] ~= nil and (not InCombatLockdown() or sIsMiBuColorsInFight)) then
-		tChosen = 7; -- VUHDO_DEBUFF_TYPE_MISSING_BUFF
-	else
-		tChosen = 0; -- VUHDO_DEBUFF_TYPE_NONE;
-	end
 
-	tDebuffName = "";
-	twipe(tIconsSet);
 
-	if (VUHDO_shouldScanUnit(aUnit)) then
-		tSoundDebuff = nil;
-		tIsStandardDebuff = false;
+local sCurChosenType;
+local sCurChosenName;
+local sCurSoundName;
+local sCurIsStandard;
+local sCurIcons = { };
 
-		for tCnt = 1, 255 do
-			tName, _, tIcon, tStacks, tType, tDuration, tExpiry = UnitDebuff(aUnit, tCnt, false);
+local tUnitDebuffInfo;
+local function VUHDO_initDebuffInfos(aUnit)
+	tUnitDebuffInfo = VUHDO_UNIT_DEBUFF_INFOS[aUnit];
+	tUnitDebuffInfo[1][2] = nil; -- VUHDO_DEBUFF_TYPE_POISON
+	tUnitDebuffInfo[2][2] = nil; -- VUHDO_DEBUFF_TYPE_DISEASE
+	tUnitDebuffInfo[3][2] = nil; -- VUHDO_DEBUFF_TYPE_MAGIC
+	tUnitDebuffInfo[4][2] = nil; -- VUHDO_DEBUFF_TYPE_CURSE
 
-			if (tIcon == nil) then
-				break
-			end
+	sCurChosenType = VUHDO_DEBUFF_TYPE_NONE;
+	sCurChosenName = "";
+	sCurSoundName = nil;
+	sCurIsStandard = false;
+	tIconIndex = 0;
+	twipe(sCurIcons);
 
-			-- Custom Debuff?
-			if ((VUHDO_CUSTOM_DEBUFF_LIST[tName] or tEmptyCustomDebuf)[1]) then
-				tChosen = 6; -- VUHDO_DEBUFF_TYPE_CUSTOM
-				tDebuffName = tName;
-				tSoundDebuff = tName;
-			end
+	return tUnitDebuffInfo;
+end
+
+
+
+
+--
+local tInfo;
+local tSound;
+local tRemaining;
+local tAbility;
+local tSchool;
+local tName, tIcon, tStacks, tTypeString, tDuration, tExpiry, tSpellId, tIsBossDebuff;
+local tDebuffConfig;
+local tIsRelevant;
+local tNow;
+local tUnitDebuffInfo;
+local tType;
+function VUHDO_determineDebuff(aUnit)
+	tInfo = (VUHDO_RAID or sEmpty)[aUnit];
+
+	if not tInfo then	return 0, ""; -- VUHDO_DEBUFF_TYPE_NONE
+	elseif VUHDO_CONFIG_SHOW_RAID then return tInfo["debuff"], tInfo["debuffName"]; end
+
+	tUnitDebuffInfo = VUHDO_initDebuffInfos(aUnit);
+
+	if VUHDO_shouldScanUnit(aUnit) then
+		tNow = GetTime();
+
+		for tCnt = 1, huge do
+			tName, _, tIcon, tStacks, tTypeString, tDuration, tExpiry, _, _, _, tSpellId, _, tIsBossDebuff = UnitDebuff(aUnit, tCnt, false);
+			if not tIcon then break;	end
 
 			tStacks = tStacks or 0;
+			if (tExpiry or 0) == 0 then tExpiry = (sCurIcons[tName] or sEmpty)[2] or tNow; end
 
-			if ((VUHDO_CUSTOM_DEBUFF_LIST[tName] or tEmptyCustomDebuf)[2]) then
-				tIconsSet[tName] = {tIcon, tExpiry, tStacks, true};
-				tSoundDebuff = tName;
+			-- Custom Debuff?
+			tDebuffConfig = VUHDO_CUSTOM_DEBUFF_CONFIG[tName] or VUHDO_CUSTOM_DEBUFF_CONFIG[tostring(tSpellId or -1)] or sEmpty;
+			if tDebuffConfig[1] then -- Farbe?
+				sCurChosenType, sCurChosenName, sCurSoundName = 6, tName, tName; -- VUHDO_DEBUFF_TYPE_CUSTOM
 			end
 
-			tDebuff = VUHDO_DEBUFF_TYPES[tType];
-			tAbility = VUHDO_PLAYER_ABILITIES[tDebuff];
+			if sCurIcons[tName] then tStacks = tStacks + sCurIcons[tName][3]; end
 
-			-- Standard bar/icon warn can be limited to heal range (#21).
-			if ((not sIsRemoveableOnly or tAbility ~= nil) and tChosen ~= 6
-					and ((not sDebuffWarnRangeOnly) or tInfo["range"])) then -- VUHDO_DEBUFF_TYPE_CUSTOM
-				if (sIsUseDebuffIcon and not VUHDO_DEBUFF_BLACKLIST[tName]) then
-					tIconsSet[tName] = {tIcon, tExpiry, tStacks, false};
-					tIsStandardDebuff = true;
+			if tDebuffConfig[2] then -- Icon?
+				sCurIcons[tName] = VUHDO_getOrCreateIconArray(tIcon, tExpiry, tStacks, tDuration, false);
+				sCurSoundName = tName;
+			end
+
+			tType = VUHDO_DEBUFF_TYPES[tTypeString];
+			tAbility = VUHDO_PLAYER_ABILITIES[tType];
+			tIsRelevant = not VUHDO_IGNORE_DEBUFF_NAMES[tName]
+				and not (VUHDO_IGNORE_DEBUFFS_BY_CLASS[tInfo["class"] or ""] or sEmpty)[tName];
+
+			if tType and tIsRelevant then
+				tSchool = tUnitDebuffInfo[tType];
+				tRemaining = floor(tExpiry - tNow);
+				if (tSchool[2] or 0) < tRemaining then
+					tSchool[1], tSchool[2], tSchool[3], tSchool[4] = tIcon, tRemaining, tStacks, tDuration;
+				end
+			end
+
+			if sCurChosenType ~= 6 -- VUHDO_DEBUFF_TYPE_CUSTOM
+				and not VUHDO_DEBUFF_BLACKLIST[tName]
+				and tIsRelevant then
+
+				if sIsUseDebuffIcon and (tIsBossDebuff or not sIsUseDebuffIconBossOnly)
+					and (sIsNotRemoveableOnlyIcons or tAbility ~= nil) then
+
+					sCurIcons[tName] = VUHDO_getOrCreateIconArray(tIcon, tExpiry, tStacks, tDuration, false);
+					sCurIsStandard = true;
 				end
 
-				if (tDebuff ~= nil) then
-					tRemaining = floor(tExpiry - GetTime());
-					tSchool = tAllSchools[tDebuff];
-					if ((tSchool[2] or 0) < tRemaining) then
-						tSchool[1], tSchool[2], tSchool[3], tSchool[4] = tIcon, tRemaining, tStacks, tDuration;
-					end
-
-					if (VUHDO_isDebuffRelevant(tName, aClassName)) then
-						if (tAbility ~= nil or tChosen == 0) then -- VUHDO_DEBUFF_TYPE_NONE
-							tChosen = tDebuff;
-							tChosenInfo[1], tChosenInfo[2], tChosenInfo[3], tChosenInfo[4] = tIcon, tRemaining, tStacks,
-								tDuration;
-						end
-					end
+				-- Entweder Fähigkeit vorhanden ODER noch keiner gewählt UND auch nicht entfernbare
+				if tType and (tAbility or (sCurChosenType == 0 and sIsNotRemovableOnly)) then -- VUHDO_DEBUFF_TYPE_NONE
+					sCurChosenType = tType;
+					tUnitDebuffInfo["CHOSEN"][1], tUnitDebuffInfo["CHOSEN"][2] = tIcon, tStacks;
 				end
 			end
 		end
 
-		for tCnt = 1, 255 do
-			tName, _, tIcon, tStacks, _, _, tExpiry = UnitBuff(aUnit, tCnt);
+		for tCnt = 1, huge do
+			tName, _, tIcon, tStacks, _, tDuration, tExpiry, _, _, _, tSpellId = UnitBuff(aUnit, tCnt);
+			if not tIcon then	break; end
 
-			if (tIcon == nil) then
-				break
+			tDebuffConfig = VUHDO_CUSTOM_DEBUFF_CONFIG[tName] or VUHDO_CUSTOM_DEBUFF_CONFIG[tostring(tSpellId or -1)] or sEmpty;
+
+			if tDebuffConfig[1] then -- Set color
+				sCurChosenType, sCurChosenName, sCurSoundName = 6, tName, tName; -- VUHDO_DEBUFF_TYPE_CUSTOM
 			end
 
-			if (not VUHDO_CUSTOM_BUFF_BLACKLIST[tName]) then
-				tSetColor, tSetIcon = (VUHDO_CUSTOM_DEBUFF_LIST[tName] or tEmptyCustomDebuf)[1],
-					(VUHDO_CUSTOM_DEBUFF_LIST[tName] or tEmptyCustomDebuf)[2];
-			else
-				tSetColor, tSetIcon = false, false;
-			end
-
-			if (tSetColor) then
-				tChosen = 6; -- VUHDO_DEBUFF_TYPE_CUSTOM
-				tDebuffName = tName;
-				tSoundDebuff = tName;
-			end
-
-			tStacks = tStacks or 0;
-
-			if (tSetIcon) then
-				tIconsSet[tName] = {tIcon, tExpiry, tStacks, true};
-				tSoundDebuff = tName;
+			if tDebuffConfig[2] then -- Set icon
+				sCurIcons[tName] = VUHDO_getOrCreateIconArray(tIcon, tExpiry, tStacks or 0, tDuration, true);
+				sCurSoundName = tName;
 			end
 		end
 
 		-- Gained new custom debuff?
-		for tName, tDebuffInfo in pairs(tIconsSet) do
-			if (VUHDO_UNIT_CUSTOM_DEBUFFS[aUnit][tName] == nil) then
-				VUHDO_UNIT_CUSTOM_DEBUFFS[aUnit][tName] = {tDebuffInfo[2], tDebuffInfo[3]};
-				VUHDO_addDebuffIcon(aUnit, tDebuffInfo[1], tName, tDebuffInfo[2], tDebuffInfo[3], tDebuffInfo[4]);
+		for tName, tDebuffInfo in pairs(sCurIcons) do
 
-				if (not VUHDO_IS_CONFIG and VUHDO_MAY_DEBUFF_ANIM and tSoundDebuff ~= nil) then
-					if (sAllDebuffSettings[tSoundDebuff] ~= nil) then -- Spezieller custom debuff sound?
+			if not VUHDO_UNIT_CUSTOM_DEBUFFS[aUnit][tName] then
+				VUHDO_UNIT_CUSTOM_DEBUFFS[aUnit][tName] = { tDebuffInfo[2], tDebuffInfo[3] };
+				VUHDO_addDebuffIcon(aUnit, tDebuffInfo[1], tName, tDebuffInfo[2], tDebuffInfo[3], tDebuffInfo[4], tDebuffInfo[5]);
+
+				if not VUHDO_IS_CONFIG and VUHDO_MAY_DEBUFF_ANIM and tSoundDebuff then
+					if sAllDebuffSettings[tSoundDebuff] then -- Spezieller custom debuff sound?
 						VUHDO_playDebuffSound(sAllDebuffSettings[tSoundDebuff]["SOUND"]);
-					elseif (VUHDO_CONFIG["CUSTOM_DEBUFF"]["SOUND"] ~= nil) then -- Allgemeiner custom debuff sound?
+					elseif VUHDO_CONFIG["CUSTOM_DEBUFF"]["SOUND"] then -- Allgemeiner custom debuff sound?
 						VUHDO_playDebuffSound(VUHDO_CONFIG["CUSTOM_DEBUFF"]["SOUND"]);
 					end
 				end
-				-- update number of stacks?
-			elseif (VUHDO_UNIT_CUSTOM_DEBUFFS[aUnit][tName][1] ~= tDebuffInfo[2] or
-				VUHDO_UNIT_CUSTOM_DEBUFFS[aUnit][tName][2] ~= tDebuffInfo[3]) then
-				twipe(VUHDO_UNIT_CUSTOM_DEBUFFS[aUnit][tName]);
-				VUHDO_UNIT_CUSTOM_DEBUFFS[aUnit][tName] = {tDebuffInfo[2], tDebuffInfo[3]};
-				VUHDO_updateDebuffIcon(aUnit, tDebuffInfo[1], tName, tDebuffInfo[2], tDebuffInfo[3]);
+
+				VUHDO_updateBouquetsForEvent(aUnit, 29); -- VUHDO_UPDATE_CUSTOM_DEBUFF
+			-- update number of stacks?
+			elseif VUHDO_UNIT_CUSTOM_DEBUFFS[aUnit][tName][1] ~= tDebuffInfo[2]
+				or VUHDO_UNIT_CUSTOM_DEBUFFS[aUnit][tName][2] ~= tDebuffInfo[3] then
+
+				VUHDO_UNIT_CUSTOM_DEBUFFS[aUnit][tName][1] = tDebuffInfo[2];
+				VUHDO_UNIT_CUSTOM_DEBUFFS[aUnit][tName][2] = tDebuffInfo[3];
+				VUHDO_updateDebuffIcon(aUnit, tDebuffInfo[1], tName, tDebuffInfo[2], tDebuffInfo[3], tDebuffInfo[4]);
+				VUHDO_updateBouquetsForEvent(aUnit, 29); -- VUHDO_UPDATE_CUSTOM_DEBUFF
 			end
 		end
 
 		-- Play standard debuff sound?
-		if (sStdDebuffSound ~= nil and (tChosen ~= 0 or tIsStandardDebuff) -- VUHDO_DEBUFF_TYPE_NONE
-		and tChosen ~= 6 and tChosen ~= 7 -- VUHDO_DEBUFF_TYPE_CUSTOM || VUHDO_DEBUFF_TYPE_MISSING_BUFF
-		and VUHDO_LAST_UNIT_DEBUFFS[aUnit] ~= tChosen and tInfo["range"]) then
+		if sStdDebuffSound
+			and (sCurChosenType ~= VUHDO_DEBUFF_TYPE_NONE or sCurIsStandard)
+			and sCurChosenType ~= VUHDO_DEBUFF_TYPE_CUSTOM
+			and sCurChosenType ~= VUHDO_LAST_UNIT_DEBUFFS[aUnit]
+			and tInfo["range"] then
 
-			VUHDO_playDebuffSound(sStdDebuffSound);
-			VUHDO_LAST_UNIT_DEBUFFS[aUnit] = tChosen;
+				VUHDO_playDebuffSound(sStdDebuffSound);
+				VUHDO_LAST_UNIT_DEBUFFS[aUnit] = sCurChosenType;
 		end
 	end -- shouldScanUnit
 
 	-- Lost old custom debuff?
 	for tName, _ in pairs(VUHDO_UNIT_CUSTOM_DEBUFFS[aUnit]) do
-		if (tIconsSet[tName] == nil) then
+		if not sCurIcons[tName] then
 			twipe(VUHDO_UNIT_CUSTOM_DEBUFFS[aUnit][tName]);
 			VUHDO_UNIT_CUSTOM_DEBUFFS[aUnit][tName] = nil;
 			VUHDO_removeDebuffIcon(aUnit, tName);
+			VUHDO_updateBouquetsForEvent(aUnit, 29); -- VUHDO_UPDATE_CUSTOM_DEBUFF
 		end
 	end
 
-	return tChosen, tDebuffName;
+	if sCurChosenType == VUHDO_DEBUFF_TYPE_NONE and tInfo["missbuff"] and (sIsMiBuColorsInFight or not InCombatLockdown()) then
+		sCurChosenType = VUHDO_DEBUFF_TYPE_MISSING_BUFF;
+	end
+
+	return sCurChosenType, sCurChosenName;
 end
 
 local VUHDO_determineDebuff = VUHDO_determineDebuff;
 
+
+
 --
-local tUnit, tInfo;
 function VUHDO_updateAllCustomDebuffs(anIsEnableAnim)
 	twipe(VUHDO_UNIT_CUSTOM_DEBUFFS);
 	VUHDO_MAY_DEBUFF_ANIM = false;
 	for tUnit, tInfo in pairs(VUHDO_RAID) do
 		VUHDO_removeAllDebuffIcons(tUnit);
-		tInfo["debuff"], tInfo["debuffName"] = VUHDO_determineDebuff(tUnit, tInfo["class"]);
+		tInfo["debuff"], tInfo["debuffName"] = VUHDO_determineDebuff(tUnit);
 	end
 	VUHDO_MAY_DEBUFF_ANIM = anIsEnableAnim;
 end
 
+
+
 -- Remove debuffing abilities individually not known to the player
 function VUHDO_initDebuffs()
-	local tDebuffType;
-	local tDebuffName;
 	local tAbility;
 
-	twipe(VUHDO_DEBUFF_ABILITIES);
-	VUHDO_DEBUFF_ABILITIES = VUHDO_deepCopyTable(VUHDO_INIT_DEBUFF_ABILITIES);
 	local _, tClass = UnitClass("player");
+	twipe(VUHDO_PLAYER_ABILITIES);
 
-	for tDebuffType, tAbility in pairs(VUHDO_DEBUFF_ABILITIES[tClass] or {}) do
-		if (not VUHDO_isSpellKnown(tAbility)) then
-			VUHDO_DEBUFF_ABILITIES[tClass][tDebuffType] = nil;
+	for tDebuffType, tAbilities in pairs(VUHDO_INIT_DEBUFF_ABILITIES[tClass] or sEmpty) do
+		for tCnt = 1, #tAbilities do
+			tAbility = tAbilities[tCnt];
+			--VUHDO_Msg("check: " .. tAbility);
+			if VUHDO_isSpellKnown(tAbility) or tAbility == "*" then
+				VUHDO_PLAYER_ABILITIES[tDebuffType] = VUHDO_SPEC_TO_DEBUFF_ABIL[tAbility] or tAbility;
+				--VUHDO_Msg("KEEP:" .. VUHDO_PLAYER_ABILITIES[tDebuffType]);
+				break;
+			end
+		end
+	end
+	--VUHDO_Msg("---");
+
+	if not VUHDO_CONFIG then VUHDO_CONFIG = _G["VUHDO_CONFIG"]; end
+
+	for _, tDebuffName in pairs(VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED"]) do
+		if not VUHDO_CUSTOM_DEBUFF_CONFIG[tDebuffName] then
+			VUHDO_CUSTOM_DEBUFF_CONFIG[tDebuffName] = { };
+		end
+
+		VUHDO_CUSTOM_DEBUFF_CONFIG[tDebuffName][1] = VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tDebuffName]["isColor"];
+		VUHDO_CUSTOM_DEBUFF_CONFIG[tDebuffName][2] = VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tDebuffName]["isIcon"];
+	end
+
+	for tDebuffName, _ in pairs(VUHDO_CUSTOM_DEBUFF_CONFIG) do
+		if not VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tDebuffName] then
+			VUHDO_CUSTOM_DEBUFF_CONFIG[tDebuffName] = nil;
 		end
 	end
 
-	VUHDO_PLAYER_ABILITIES = VUHDO_DEBUFF_ABILITIES[tClass];
+	twipe(VUHDO_IGNORE_DEBUFF_NAMES);
 
-	twipe(VUHDO_CUSTOM_DEBUFF_LIST);
-	if (VUHDO_CONFIG == nil) then
-		VUHDO_CONFIG = VUHDO_GLOBAL["VUHDO_CONFIG"];
-	end
-	for _, tDebuffName in pairs(VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED"]) do
-		VUHDO_CUSTOM_DEBUFF_LIST[tDebuffName] =
-			{VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tDebuffName]["isColor"],
-			 VUHDO_CONFIG["CUSTOM_DEBUFF"]["STORED_SETTINGS"][tDebuffName]["isIcon"]};
-	end
-
-	if (VUHDO_CONFIG["DETECT_DEBUFFS_IGNORE_NO_HARM"]) then
-		VUHDO_IGNORE_DEBUFFS_BY_CLASS = VUHDO_deepCopyTable(VUHDO_INIT_IGNORE_DEBUFFS_BY_CLASS);
-		VUHDO_IGNORE_DEBUFFS_NO_HARM = VUHDO_deepCopyTable(VUHDO_INIT_IGNORE_DEBUFFS_NO_HARM);
+	if VUHDO_CONFIG["DETECT_DEBUFFS_IGNORE_NO_HARM"] then
+		VUHDO_IGNORE_DEBUFFS_BY_CLASS = VUHDO_INIT_IGNORE_DEBUFFS_BY_CLASS;
+		VUHDO_tableAddAllKeys(VUHDO_IGNORE_DEBUFF_NAMES, VUHDO_INIT_IGNORE_DEBUFFS_NO_HARM);
 	else
-		VUHDO_IGNORE_DEBUFFS_BY_CLASS = {};
-		VUHDO_IGNORE_DEBUFFS_NO_HARM = {};
+		VUHDO_IGNORE_DEBUFFS_BY_CLASS = sEmpty;
 	end
 
-	if (VUHDO_CONFIG["DETECT_DEBUFFS_IGNORE_MOVEMENT"]) then
-		VUHDO_IGNORE_DEBUFFS_MOVEMENT = VUHDO_deepCopyTable(VUHDO_INIT_IGNORE_DEBUFFS_MOVEMENT);
-	else
-		VUHDO_IGNORE_DEBUFFS_MOVEMENT = {};
+	if VUHDO_CONFIG["DETECT_DEBUFFS_IGNORE_MOVEMENT"] then
+		VUHDO_tableAddAllKeys(VUHDO_IGNORE_DEBUFF_NAMES, VUHDO_INIT_IGNORE_DEBUFFS_MOVEMENT);
 	end
 
-	if (VUHDO_CONFIG["DETECT_DEBUFFS_IGNORE_DURATION"]) then
-		VUHDO_IGNORE_DEBUFFS_DURATION = VUHDO_deepCopyTable(VUHDO_INIT_IGNORE_DEBUFFS_DURATION);
-	else
-		VUHDO_IGNORE_DEBUFFS_DURATION = {};
+	if VUHDO_CONFIG["DETECT_DEBUFFS_IGNORE_DURATION"] then
+		VUHDO_tableAddAllKeys(VUHDO_IGNORE_DEBUFF_NAMES, VUHDO_INIT_IGNORE_DEBUFFS_DURATION);
 	end
-
 end
 
---
-function VUHDO_getDebuffAbilities(aClass)
-	return VUHDO_DEBUFF_ABILITIES[aClass];
-end
+
 
 --
-local tEmptySchoolInfo = {};
+function VUHDO_getDebuffAbilities()
+	return VUHDO_PLAYER_ABILITIES;
+end
+
+
+
+--
 function VUHDO_getUnitDebuffSchoolInfos(aUnit, aDebuffSchool)
-	return (VUHDO_UNIT_DEBUFF_SCHOOLS[aUnit] or VUHDO_INIT_UNIT_DEBUFF_SCHOOLS)[aDebuffSchool] or tEmptySchoolInfo;
+	return VUHDO_UNIT_DEBUFF_INFOS[aUnit][aDebuffSchool];
 end
+
+
+--
+function VUHDO_getChosenDebuffInfo(aUnit)
+	return VUHDO_UNIT_DEBUFF_INFOS[aUnit]["CHOSEN"];
+end
+
+
+
+--
+function VUHDO_resetDebuffsFor(aUnit)
+	VUHDO_initDebuffInfos(aUnit);
+	twipe(VUHDO_UNIT_CUSTOM_DEBUFFS[aUnit]);
+end
+
 
